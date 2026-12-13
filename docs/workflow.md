@@ -222,7 +222,7 @@ never in the global configuration. A hook is never bypassed with `--no-verify`.
 ### Before pushing
 
 ```bash
-bunx --bun oxlint . --fix && bunx --bun eslint . --fix --cache && bun run type-check && bun test:coverage
+bunx --bun oxlint . --fix && bunx --bun eslint . --fix --cache && bun run type-check && bun test:coverage && bun run test:arch
 ```
 
 ### Rules
