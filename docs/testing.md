@@ -67,6 +67,18 @@ habit instead of mocking modules.
 - A value visible in a test must matter to its result; remove the rest.
 - One idea per test; the name states the rule, not the method.
 
+## Property-based tests
+
+`fast-check` covers the pure functions where an example proves little: the
+seeded shuffle is a permutation and replays from its seed, the score stays in
+its bounds, and a generated valid quiz validates while a missing required field
+does not. Every property uses a fixed seed (`{ seed: 42 }`) and no real clock or
+network. A failing property reports its counterexample; the assertion is fixed
+from the behaviour, never weakened to make the run green.
+
+The properties live beside the example tests, under
+`src/__tests__/utils/*.property.spec.ts`.
+
 ## Coverage
 
 `bun test:coverage` is the gate. The threshold is `lines: 80`, declared in
