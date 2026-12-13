@@ -82,12 +82,36 @@ score is the real signal.
 Stryker runs the mutants against the Vitest suite, first on `src/utils`,
 `src/stores` and `src/composables`; components come later.
 
+The baseline measured on 2026-12-13 on `src/utils` is 83.51%: 311 killed, 60
+survived, 3 timed out, 2 without coverage. The stores and composables baseline
+is measured once their missing tests are written; the thresholds are raised
+from that baseline and never lowered.
+
 - Read the report from top to bottom: summary, file, mutations.
 - A survivor is a missing test or an equivalent mutant. Each one is either
   killed by a new test or documented as equivalent in this page.
 - Thresholds are set after a baseline and raised progressively. 100% is not a
   goal.
 - The full run is nightly; a pull request runs the incremental mode.
+
+### Equivalent mutants
+
+A survivor that no test can kill because the mutation does not change the
+observable behaviour is recorded here instead of being chased:
+
+- `src/utils/score.ts`: the `total === 0` guard in `isPassed` - `0 / 0` is
+  `NaN`, and `NaN >= threshold` is already false.
+- `src/utils/random.ts`: the `typeof seed === 'number'` branch - `seedrandom`
+  normalises a number and its string form to the same sequence.
+- `src/utils/random.ts` and `src/utils/array-utils.ts`: the extra iteration at
+  index 0 of the Fisher-Yates loop swaps an element with itself.
+- `src/utils/theme.ts`: the `typeof value` and `asRecord` guards and the
+  `parseJson` null/throw paths - every malformed input resolves to the same
+  fallback.
+- `src/utils/markdown.ts` and `src/utils/highlight.ts`: `\s+` versus `\s` for the
+  first token of a fence (the string is already trimmed), the loaded-language
+  cache guard (loading is idempotent), and the unknown-loader guard
+  (`languageIdFor` already filters).
 
 ## Architecture tests
 
