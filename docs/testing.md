@@ -94,8 +94,8 @@ score is the real signal.
 Stryker runs the mutants against the Vitest suite, first on `src/utils`,
 `src/stores` and `src/composables`; components come later.
 
-The full baseline measured on 2026-12-13 is 84.69%: 1444 killed, 227 survived,
-5 timed out, 35 without coverage, in 9 minutes. The break threshold is 80; it is
+The full baseline measured on 2026-12-13 is 90.71%: 1544 killed, 144 survived,
+8 timed out, 15 without coverage, in 9 minutes. The break threshold is 87; it is
 raised progressively and never lowered.
 
 - Read the report from top to bottom: summary, file, mutations.
