@@ -125,6 +125,12 @@ describe('renderMarkdown', () => {
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer')
   })
 
+  it('keeps the title of a link', () => {
+    const [link] = links(renderMarkdown('[example](https://example.com "Example")'))
+
+    expect(link?.getAttribute('title')).toBe('Example')
+  })
+
   it('drops the href of a javascript: link', () => {
     const html = renderMarkdown('[click me](javascript:alert(1))')
 
@@ -142,6 +148,12 @@ describe('renderMarkdown', () => {
 
     expect(code.getAttribute('data-lang')).toBe('js')
     expect(code.textContent).toContain('const a = 1')
+  })
+
+  it('ends the fenced code with exactly one newline', () => {
+    const code = codeOf(renderMarkdown('```js\nconst a = 1\n```'))
+
+    expect(code.textContent).toBe('const a = 1\n')
   })
 
   it('lowercases the language of a fenced block', () => {
