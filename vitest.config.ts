@@ -42,6 +42,8 @@ export default defineConfig({
       reporter: ['text', 'lcov'],
       thresholds: {
         lines: 80,
+        branches: 80,
+        functions: 80,
       },
     },
   },
