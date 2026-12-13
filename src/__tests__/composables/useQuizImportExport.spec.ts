@@ -20,6 +20,24 @@ const validQuiz = {
 describe('useQuizImportExport', () => {
   beforeEach(() => {
     setupTestPinia()
+    // jsdom logs a navigation warning when the download link is clicked; the
+    // download itself is asserted through the anchor, not through navigation.
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('should start with a clean state', () => {
+    const { state } = useQuizImportExport()
+
+    expect(state.value).toEqual({
+      jsonData: '',
+      error: null,
+      successMessage: null,
+      isImporting: false,
+    })
   })
 
   describe('importFromJson', () => {
@@ -171,6 +189,10 @@ describe('useQuizImportExport', () => {
   })
 
   describe('downloadAllQuizzes', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
     it('should download all quizzes and report success', () => {
       const quizStore = useQuizStore()
       const { downloadAllQuizzes, state } = useQuizImportExport()
@@ -182,6 +204,34 @@ describe('useQuizImportExport', () => {
 
       expect(state.value.successMessage).toBe('All quizzes exported successfully')
       expect(createElementSpy).toHaveBeenCalledWith('a')
+    })
+
+    it('should write a JSON blob named all-quizzes.json and release it', async () => {
+      const quizStore = useQuizStore()
+      quizStore.addQuiz(validQuiz)
+      const { downloadAllQuizzes } = useQuizImportExport()
+
+      let downloaded: string | undefined
+      const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+      const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        downloaded = this.download
+      })
+      const remove = vi.spyOn(Element.prototype, 'remove').mockImplementation(() => {})
+      const append = vi.spyOn(document.body, 'appendChild')
+
+      downloadAllQuizzes()
+
+      const blob = createObjectURL.mock.calls[0]?.[0] as Blob
+      expect(blob.type).toBe('application/json')
+      expect(JSON.parse(await blob.text())).toHaveLength(1)
+      expect(downloaded).toBe('all-quizzes.json')
+      expect(append).toHaveBeenCalled()
+      expect(click).toHaveBeenCalledTimes(1)
+      expect(remove).toHaveBeenCalledTimes(1)
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:test')
     })
   })
 
@@ -209,6 +259,20 @@ describe('useQuizImportExport', () => {
       expect(state.value.error).toBe('Invalid quiz data or duplicate quiz ID')
       expect(state.value.isImporting).toBe(false)
     })
+
+    it('should report an import error and stop the spinner', () => {
+      const store = useQuizStore()
+      vi.spyOn(store, 'importQuiz').mockImplementation(() => {
+        throw new Error('boom')
+      })
+      const { importSingleQuiz, state } = useQuizImportExport()
+
+      const success = importSingleQuiz(JSON.stringify(validQuiz))
+
+      expect(success).toBe(false)
+      expect(state.value.error).toBe('Import error: boom')
+      expect(state.value.isImporting).toBe(false)
+    })
   })
 
   describe('importMultipleQuizzes', () => {
@@ -223,6 +287,8 @@ describe('useQuizImportExport', () => {
       expect(success).toBe(true)
       expect(quizStore.quizzes).toHaveLength(2)
       expect(state.value.successMessage).toBe('Quizzes imported successfully')
+      expect(state.value.jsonData).toBe('')
+      expect(state.value.isImporting).toBe(false)
     })
 
     it('should set an error when given a single object', () => {
@@ -231,6 +297,18 @@ describe('useQuizImportExport', () => {
       expect(importMultipleQuizzes(JSON.stringify(validQuiz))).toBe(false)
       expect(state.value.error).toBe('Invalid quiz data or duplicate quiz ID')
     })
+
+    it('should report an import error and stop the spinner', () => {
+      const store = useQuizStore()
+      vi.spyOn(store, 'importQuizzes').mockImplementation(() => {
+        throw new Error('boom')
+      })
+      const { importMultipleQuizzes, state } = useQuizImportExport()
+
+      expect(importMultipleQuizzes(JSON.stringify([validQuiz]))).toBe(false)
+      expect(state.value.error).toBe('Import error: boom')
+      expect(state.value.isImporting).toBe(false)
+    })
   })
 
   describe('importFromFile', () => {
@@ -238,6 +316,16 @@ describe('useQuizImportExport', () => {
       const { importFromFile, state } = useQuizImportExport()
 
       const event = { target: { files: [] } } as unknown as Event
+      const success = await importFromFile(event)
+
+      expect(success).toBe(false)
+      expect(state.value.error).toBe('No file selected')
+    })
+
+    it('should survive an input without a files collection', async () => {
+      const { importFromFile, state } = useQuizImportExport()
+
+      const event = { target: { files: null, value: '' } } as unknown as Event
       const success = await importFromFile(event)
 
       expect(success).toBe(false)
@@ -258,6 +346,16 @@ describe('useQuizImportExport', () => {
       expect(success).toBe(true)
       expect(quizStore.quizzes).toHaveLength(1)
       expect(state.value.successMessage).toBe('Quiz imported successfully')
+    })
+
+    it('should report a file read error', async () => {
+      const { importFile, state } = useQuizImportExport()
+      const file = { text: () => Promise.reject(new Error('boom')) } as unknown as File
+
+      const success = await importFile(file)
+
+      expect(success).toBe(false)
+      expect(state.value.error).toBe('File read error: boom')
     })
 
     it('should reset the file input after import', async () => {
