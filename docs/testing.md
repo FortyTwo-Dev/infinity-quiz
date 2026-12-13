@@ -82,10 +82,9 @@ score is the real signal.
 Stryker runs the mutants against the Vitest suite, first on `src/utils`,
 `src/stores` and `src/composables`; components come later.
 
-The baseline measured on 2026-12-13 on `src/utils` is 83.51%: 311 killed, 60
-survived, 3 timed out, 2 without coverage. The stores and composables baseline
-is measured once their missing tests are written; the thresholds are raised
-from that baseline and never lowered.
+The full baseline measured on 2026-12-13 is 78.77%: 1342 killed, 298 survived,
+5 timed out, 65 without coverage, in 8 minutes. The break threshold is 75; it is
+raised progressively and never lowered.
 
 - Read the report from top to bottom: summary, file, mutations.
 - A survivor is a missing test or an equivalent mutant. Each one is either

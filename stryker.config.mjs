@@ -10,8 +10,10 @@ export default {
   htmlReporter: { fileName: 'reports/mutation/index.html' },
   incremental: true,
   incrementalFile: 'reports/mutation/stryker-incremental.json',
-  // Thresholds are added once the stores and composables baseline is measured.
-  // They are raised progressively, never lowered to make a run pass.
+  // Baseline: 78.77% on 2026-12-13 across utils, stores and composables.
+  // The break threshold sits below it and is raised progressively; it is never
+  // lowered to make a run pass.
+  thresholds: { high: 85, low: 78, break: 75 },
   vitest: {
     configFile: 'vitest.config.ts',
     related: true,
