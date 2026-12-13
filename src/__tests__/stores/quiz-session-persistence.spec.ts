@@ -44,6 +44,32 @@ describe('Quiz session persistence', () => {
     expect(Array.isArray(parsed.skippedQuestions)).toBe(false)
   })
 
+  it('persists every field the store declares', async () => {
+    const quizStore = useQuizStore()
+    quizStore.addQuiz(
+      createQuiz({
+        shuffleQuestions: true,
+        questions: [{ id: 'q1', text: 'Q1', options: ['A', 'B'], correctAnswerIndex: 0 }],
+      }),
+    )
+    const sessionStore = useQuizSessionStore()
+    sessionStore.selectQuiz('test-quiz', 'seed-1')
+    sessionStore.selectAnswer(0)
+    await nextTick()
+
+    const parsed = JSON.parse(readStorage('infinity-quiz-session') as string)
+    expect(parsed.currentQuizId).toBe('test-quiz')
+    expect(parsed.currentQuestionIndex).toBe(0)
+    expect(parsed.selectedAnswers).toEqual({ q1: 0 })
+    expect(parsed.skippedQuestions).toEqual({})
+    expect(parsed.verifiedQuestions).toEqual({})
+    expect(parsed.score).toBe(0)
+    expect(parsed.isCompleted).toBe(false)
+    expect(parsed.shuffledQuiz).toBeDefined()
+    expect(parsed.quizSeed).toBe('seed-1')
+    expect(parsed.timeLeft).toBeNull()
+  })
+
   it('rehydrates skipped and verified questions after a reload', async () => {
     const quizStore = useQuizStore()
     const sessionStore = useQuizSessionStore()

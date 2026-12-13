@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useQuizSessionStore } from '../../stores/quiz/quiz-session-store'
 import { useQuizStore } from '../../stores/quiz/quiz-store'
 import { useQuizHistoryStore } from '../../stores/quiz/quiz-history-store'
+import { shuffle } from '../../utils/array-utils'
 import type { Quiz } from '../../types/quiz'
 import { setupTestPinia } from './setup'
 
@@ -1162,6 +1163,265 @@ describe('useQuizSessionStore', () => {
       expect(sessionStore.getAnswerForQuestion('q1')).toBe(0)
       sessionStore.handleTimerExpiry()
       expect(sessionStore.getAnswerForQuestion('q1')).toBeNull()
+    })
+  })
+
+  describe('mutation survivors', () => {
+    it('hasTimer should be true once a timer is set', () => {
+      const store = useQuizSessionStore()
+      store.timeLeft = 10
+
+      expect(store.hasTimer).toBe(true)
+    })
+
+    it('remainingSkips should return null without a quiz', () => {
+      expect(useQuizSessionStore().remainingSkips).toBeNull()
+    })
+
+    it('canReview and hasFeedbackEnabled should stay false without a quiz', () => {
+      const store = useQuizSessionStore()
+
+      expect(store.canReview).toBe(false)
+      expect(store.hasFeedbackEnabled).toBe(false)
+    })
+
+    it('getQuestionResults should mark a skipped question and keep a null answer', () => {
+      useQuizStore().addQuiz(createFiveQuestionQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('test-quiz')
+      store.skippedQuestions = { q1: true }
+
+      const results = store.getQuestionResults
+
+      expect(results[0]).toMatchObject({ userAnswer: null, isCorrect: false, isSkipped: true })
+      expect(results[1]?.isSkipped).toBe(false)
+    })
+
+    it('goToQuestion should accept index 0 and reject the index equal to the length', () => {
+      useQuizStore().addQuiz(createFiveQuestionQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('test-quiz')
+      store.goToQuestion(2)
+
+      store.goToQuestion(0)
+      expect(store.currentQuestionIndex).toBe(0)
+
+      store.goToQuestion(5)
+      expect(store.currentQuestionIndex).toBe(0)
+    })
+
+    it('selectQuiz should keep the seed and clear a stale shuffled quiz', () => {
+      const quizStore = useQuizStore()
+      quizStore.addQuiz({ ...createFiveQuestionQuiz(), shuffleQuestions: true })
+      quizStore.addQuiz({ ...createFiveQuestionQuiz(), id: 'plain-quiz' })
+      const store = useQuizSessionStore()
+
+      store.selectQuiz('test-quiz', 'seed-1')
+      expect(store.quizSeed).toBe('seed-1')
+      expect(store.shuffledQuiz).not.toBeNull()
+
+      store.selectQuiz('plain-quiz', 'seed-2')
+      expect(store.quizSeed).toBe('seed-2')
+      expect(store.shuffledQuiz).toBeNull()
+    })
+
+    it('restartQuiz should rebuild the shuffle from its seed', () => {
+      const quiz = { ...createFiveQuestionQuiz(), shuffleQuestions: true }
+      useQuizStore().addQuiz(quiz)
+      const store = useQuizSessionStore()
+      store.selectQuiz('test-quiz', 'seed-1')
+      store.shuffledQuiz = null
+
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      store.restartQuiz()
+      vi.restoreAllMocks()
+
+      // The assignment above narrows the property to null; the store action
+      // rebuilds it, so read it back through the declared type.
+      const shuffled = store.shuffledQuiz as Quiz | null
+      expect(shuffled?.questions.map((question) => question.id)).toEqual(
+        shuffle(quiz.questions, 'seed-1').map((question) => question.id),
+      )
+    })
+
+    it('handleTimerExpiry should report a global expiry that completes the quiz', () => {
+      useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), timeLimit: 5 })
+      const store = useQuizSessionStore()
+      store.selectQuiz('test-quiz')
+
+      expect(store.handleTimerExpiry()).toBe(true)
+      expect(store.isCompleted).toBe(true)
+    })
+
+    it('handleTimerExpiry should survive without a current question', () => {
+      const store = useQuizSessionStore()
+
+      expect(() => store.handleTimerExpiry()).not.toThrow()
+      expect(store.isCompleted).toBe(true)
+    })
+
+    it('handleTimerExpiry should complete a global timer without a current question', () => {
+      useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), questions: [], timeLimit: 5 })
+      const store = useQuizSessionStore()
+      store.selectQuiz('test-quiz')
+
+      expect(store.handleTimerExpiry()).toBe(true)
+      expect(store.isCompleted).toBe(true)
+    })
+
+    it('restartQuiz should survive a quiz deleted from the catalogue', () => {
+      const quizStore = useQuizStore()
+      quizStore.addQuiz(createFiveQuestionQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('test-quiz')
+      quizStore.deleteQuiz('test-quiz')
+
+      expect(() => store.restartQuiz()).not.toThrow()
+    })
+
+    it('restartQuiz should clear a stale shuffle when the quiz does not shuffle', () => {
+      useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), id: 'plain-quiz' })
+      const store = useQuizSessionStore()
+      store.selectQuiz('plain-quiz')
+      store.shuffledQuiz = { ...createFiveQuestionQuiz(), id: 'stale' }
+
+      store.restartQuiz()
+
+      expect(store.shuffledQuiz).toBeNull()
+    })
+
+    it('getAnswerForCurrentQuestion should return null without a quiz', () => {
+      expect(useQuizSessionStore().getAnswerForCurrentQuestion()).toBeNull()
+    })
+
+    describe('timers', () => {
+      beforeEach(() => {
+        vi.useFakeTimers()
+      })
+
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('should complete the attempt when the global timer expires', () => {
+        useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), timeLimit: 2 })
+        const store = useQuizSessionStore()
+
+        store.selectQuiz('test-quiz')
+        expect(store.timeLeft).toBe(2)
+
+        vi.advanceTimersByTime(2000)
+
+        expect(store.isCompleted).toBe(true)
+        expect(store.timeLeft).toBeNull()
+      })
+
+      it('should move to the next question when a per-question timer expires', () => {
+        const quiz = createFiveQuestionQuiz()
+        quiz.questions = quiz.questions.map((question) => ({ ...question, timeLimit: 1 }))
+        useQuizStore().addQuiz(quiz)
+        const store = useQuizSessionStore()
+
+        store.selectQuiz('test-quiz')
+        vi.advanceTimersByTime(1000)
+
+        expect(store.currentQuestionIndex).toBe(1)
+        expect(store.selectedAnswers.q1).toBeNull()
+      })
+
+      it('should not start a timer for a zero limit', () => {
+        useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), timeLimit: 0 })
+        const store = useQuizSessionStore()
+
+        store.selectQuiz('test-quiz')
+
+        expect(store.timeLeft).toBeNull()
+        expect(vi.getTimerCount()).toBe(0)
+      })
+
+      it('should replace the previous timer instead of stacking one', () => {
+        useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), timeLimit: 10 })
+        const store = useQuizSessionStore()
+
+        store.selectQuiz('test-quiz')
+        store.startTimer(5)
+
+        expect(vi.getTimerCount()).toBe(1)
+      })
+
+      it('should not resume a completed or empty timer', () => {
+        const store = useQuizSessionStore()
+
+        store.timeLeft = null
+        store.resumeTimer()
+        expect(vi.getTimerCount()).toBe(0)
+
+        store.timeLeft = 5
+        store.isCompleted = true
+        store.resumeTimer()
+        expect(vi.getTimerCount()).toBe(0)
+      })
+
+      it('should not resume a timer with no time left', () => {
+        const store = useQuizSessionStore()
+        store.timeLeft = 0
+
+        store.resumeTimer()
+
+        expect(vi.getTimerCount()).toBe(0)
+      })
+
+      it('should restart a per-question timer from its limit', () => {
+        const quiz = createFiveQuestionQuiz()
+        quiz.questions = quiz.questions.map((question) => ({ ...question, timeLimit: 3 }))
+        useQuizStore().addQuiz(quiz)
+        const store = useQuizSessionStore()
+        store.selectQuiz('test-quiz')
+        vi.advanceTimersByTime(1000)
+        expect(store.timeLeft).toBe(2)
+
+        store.restartQuiz()
+
+        expect(store.timeLeft).toBe(3)
+      })
+
+      it('should restart the global timer from its limit', () => {
+        useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), timeLimit: 3 })
+        const store = useQuizSessionStore()
+        store.selectQuiz('test-quiz')
+        vi.advanceTimersByTime(1000)
+        expect(store.timeLeft).toBe(2)
+
+        store.restartQuiz()
+
+        expect(store.timeLeft).toBe(3)
+      })
+
+      it('should keep a global timer running across navigation', () => {
+        useQuizStore().addQuiz({ ...createFiveQuestionQuiz(), timeLimit: 10 })
+        const store = useQuizSessionStore()
+
+        store.selectQuiz('test-quiz')
+        vi.advanceTimersByTime(1000)
+        expect(store.timeLeft).toBe(9)
+
+        store.nextQuestion()
+        expect(store.timeLeft).toBe(9)
+      })
+
+      it('should clear the previous timer when another quiz is selected', () => {
+        const quizStore = useQuizStore()
+        quizStore.addQuiz({ ...createFiveQuestionQuiz(), timeLimit: 10 })
+        quizStore.addQuiz({ ...createFiveQuestionQuiz(), id: 'no-timer' })
+        const store = useQuizSessionStore()
+
+        store.selectQuiz('test-quiz')
+        expect(vi.getTimerCount()).toBe(1)
+
+        store.selectQuiz('no-timer')
+        expect(store.timeLeft).toBeNull()
+        expect(vi.getTimerCount()).toBe(0)
+      })
     })
   })
 })

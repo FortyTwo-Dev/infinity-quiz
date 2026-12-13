@@ -355,6 +355,9 @@ export const useQuizSessionStore = defineStore(
           ...originalQuiz,
           questions: shuffle([...originalQuiz.questions], quizSeed.value ?? undefined),
         }
+      } else {
+        // A quiz edited to stop shuffling must not keep the previous order.
+        shuffledQuiz.value = null
       }
 
       const quiz = shuffledQuiz.value ?? originalQuiz
