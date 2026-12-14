@@ -35,6 +35,10 @@ coverage
 # Vitest
 __screenshots__/
 
+# Stryker
+reports/
+.stryker-tmp/
+
 # Vite
 *.timestamp-*-*.mjs
 

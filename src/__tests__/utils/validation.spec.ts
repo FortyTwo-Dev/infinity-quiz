@@ -77,6 +77,16 @@ describe('Zod validation utils', () => {
       expect(data.correctAnswerIndex).toBe(1)
     })
 
+    it('QuestionSchema should accept an option longer than one character', () => {
+      const result = QuestionSchema.safeParse({
+        ...validQuestion,
+        options: ['Paris', 'Lyon'],
+        correctAnswerIndex: 0,
+      })
+
+      expect(result.success).toBe(true)
+    })
+
     it('QuestionSchema should reject missing id', () => {
       const result = QuestionSchema.safeParse(invalidQuestionMissingId)
       expect(result.success).toBe(false)
@@ -90,6 +100,20 @@ describe('Zod validation utils', () => {
     it('QuestionSchema should reject invalid correctAnswerIndex', () => {
       const result = QuestionSchema.safeParse(invalidQuestionInvalidCorrectAnswer)
       expect(result.success).toBe(false)
+    })
+
+    it('QuestionSchema should reject a correctAnswerIndex equal to the options length', () => {
+      const result = QuestionSchema.safeParse({
+        ...validQuestion,
+        options: ['A', 'B'],
+        correctAnswerIndex: 2,
+      })
+
+      expect(result.success).toBe(false)
+      const issue = result.error?.issues[0]
+      expect(issue?.code).toBe('custom')
+      expect(issue?.message).toBe('correctAnswerIndex must be less than options length')
+      expect(issue?.path).toEqual(['correctAnswerIndex'])
     })
 
     it('QuizSchema should validate correct quiz', () => {
@@ -186,7 +210,26 @@ describe('Zod validation utils', () => {
 
     it('should return valid: true for a valid quiz array', () => {
       const json = JSON.stringify([validQuiz, { ...validQuiz, id: 'quiz-2' }])
-      expect(validateQuizJSON(json).valid).toBe(true)
+      const result = validateQuizJSON(json)
+
+      expect(result.valid).toBe(true)
+      expect(result.errors).toEqual([])
+    })
+
+    it('should report a non-empty reason for an invalid quiz', () => {
+      const result = validateQuizJSON(JSON.stringify(invalidQuizMissingId))
+
+      expect(result.valid).toBe(false)
+      expect(result.errors.length).toBeGreaterThan(0)
+      expect(result.errors.every((message) => message.length > 0)).toBe(true)
+    })
+
+    it('should report a non-empty reason for an invalid quiz array', () => {
+      const result = validateQuizJSON(JSON.stringify([validQuiz, invalidQuizMissingId]))
+
+      expect(result.valid).toBe(false)
+      expect(result.errors.length).toBeGreaterThan(0)
+      expect(result.errors.every((message) => message.length > 0)).toBe(true)
     })
 
     it('should return valid: false for invalid JSON', () => {
@@ -261,22 +304,73 @@ describe('Zod validation utils', () => {
       expect(result.success).toBe(true)
     })
 
-    it('should reject an empty question text', () => {
+    it('should reject an empty question text with its message', () => {
       const result = FormQuestionSchema.safeParse({
         text: '',
         options: ['A', 'B'],
         correctAnswerIndex: 0,
       })
       expect(result.success).toBe(false)
+      expect(result.error?.issues.map((issue) => issue.message)).toContain(
+        'Question text is required',
+      )
     })
 
-    it('should reject fewer than two options', () => {
+    it('should accept an option longer than one character', () => {
+      const result = FormQuestionSchema.safeParse({
+        text: 'Q?',
+        options: ['Paris', 'Lyon'],
+        correctAnswerIndex: 0,
+      })
+      expect(result.success).toBe(true)
+    })
+
+    it('should reject an empty option with its message', () => {
+      const result = FormQuestionSchema.safeParse({
+        text: 'Q?',
+        options: ['Paris', ''],
+        correctAnswerIndex: 0,
+      })
+      expect(result.success).toBe(false)
+      expect(result.error?.issues.map((issue) => issue.message)).toContain('Option cannot be empty')
+    })
+
+    it('should reject fewer than two options with its message', () => {
       const result = FormQuestionSchema.safeParse({
         text: 'Q?',
         options: ['A'],
         correctAnswerIndex: 0,
       })
       expect(result.success).toBe(false)
+      expect(result.error?.issues.map((issue) => issue.message)).toContain(
+        'At least 2 options are required',
+      )
+    })
+
+    it('should reject a correctAnswerIndex equal to the options length', () => {
+      const result = FormQuestionSchema.safeParse({
+        text: 'Q?',
+        options: ['A', 'B'],
+        correctAnswerIndex: 2,
+      })
+      expect(result.success).toBe(false)
+      const issue = result.error?.issues[0]
+      expect(issue?.code).toBe('custom')
+      expect(issue?.message).toBe('Select one of the available options')
+      expect(issue?.path).toEqual(['correctAnswerIndex'])
+    })
+
+    it('should reject a non-positive time limit with its message', () => {
+      const result = FormQuestionSchema.safeParse({
+        text: 'Q?',
+        options: ['A', 'B'],
+        correctAnswerIndex: 0,
+        timeLimit: 0,
+      })
+      expect(result.success).toBe(false)
+      expect(result.error?.issues.map((issue) => issue.message)).toContain(
+        'Time limit must be positive',
+      )
     })
 
     it('should reject a correctAnswerIndex out of range', () => {
@@ -328,24 +422,31 @@ describe('Zod validation utils', () => {
       expect(QuizFormSchema.safeParse(validForm).success).toBe(true)
     })
 
-    it('should reject an empty title', () => {
-      expect(QuizFormSchema.safeParse({ ...validForm, title: '' }).success).toBe(false)
+    function messagesFor(values: unknown): string[] {
+      const result = QuizFormSchema.safeParse(values)
+      return result.error?.issues.map((issue) => issue.message) ?? []
+    }
+
+    it('should reject an empty title with its message', () => {
+      expect(messagesFor({ ...validForm, title: '' })).toContain('Title is required')
     })
 
-    it('should reject an empty description', () => {
-      expect(QuizFormSchema.safeParse({ ...validForm, description: '' }).success).toBe(false)
+    it('should reject an empty description with its message', () => {
+      expect(messagesFor({ ...validForm, description: '' })).toContain('Description is required')
     })
 
-    it('should reject no questions', () => {
-      expect(QuizFormSchema.safeParse({ ...validForm, questions: [] }).success).toBe(false)
+    it('should reject no questions with its message', () => {
+      expect(messagesFor({ ...validForm, questions: [] })).toContain(
+        'At least one question is required',
+      )
     })
 
-    it('should reject a negative maxSkips', () => {
-      expect(QuizFormSchema.safeParse({ ...validForm, maxSkips: -1 }).success).toBe(false)
+    it('should reject a negative maxSkips with its message', () => {
+      expect(messagesFor({ ...validForm, maxSkips: -1 })).toContain('Must be 0 or more')
     })
 
-    it('should reject a non-positive timeLimit', () => {
-      expect(QuizFormSchema.safeParse({ ...validForm, timeLimit: 0 }).success).toBe(false)
+    it('should reject a non-positive timeLimit with its message', () => {
+      expect(messagesFor({ ...validForm, timeLimit: 0 })).toContain('Time limit must be positive')
     })
   })
 })

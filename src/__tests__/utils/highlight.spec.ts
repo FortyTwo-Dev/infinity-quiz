@@ -61,6 +61,12 @@ describe('tokensToHtml', () => {
     expect(html).toBe('<span style="color:#ffffff">const</span>')
   })
 
+  it('separates two declarations with a semicolon', () => {
+    const html = tokensToHtml([[token('a', { color: '#ffffff', fontStyle: 1 })]])
+
+    expect(html).toContain('color:#ffffff;font-style:italic')
+  })
+
   it('escapes the token content', () => {
     const html = tokensToHtml([[token('<b>')]])
 
@@ -117,6 +123,24 @@ describe('highlightCode', () => {
     const second = await highlightCode('const a = 1', 'js')
 
     expect(second).toBe(first)
+  })
+
+  it.each([
+    'javascript',
+    'typescript',
+    'jsx',
+    'tsx',
+    'json',
+    'html',
+    'css',
+    'bash',
+    'python',
+    'java',
+  ])('loads the %s grammar through the real pipeline', async (language) => {
+    const html = await highlightCode('const a = 1', language)
+
+    expect(html).toBeTruthy()
+    expect(html).toContain('<span')
   })
 
   it('returns null for an unknown language', async () => {

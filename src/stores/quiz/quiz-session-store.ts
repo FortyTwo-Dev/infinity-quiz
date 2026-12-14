@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useQuizStore } from './quiz-store'
 import { useQuizHistoryStore } from './quiz-history-store'
-import { isPassed } from '../../composables/useScore'
+import { isPassed } from '../../utils/score'
 import { shuffle } from '../../utils/array-utils'
 import { STORAGE_KEYS } from '../../constants'
 import type { Quiz, QuestionResult } from '../../types/quiz'
@@ -292,7 +292,8 @@ export const useQuizSessionStore = defineStore(
 
       // A global timer (quiz has timeLimit, current question doesn't) keeps
       // running independently; only per-question timers are reset on navigation.
-      const hasGlobalTimer = quiz?.timeLimit !== undefined && currentQuestion?.timeLimit === undefined
+      const hasGlobalTimer =
+        quiz?.timeLimit !== undefined && currentQuestion?.timeLimit === undefined
 
       if (!hasGlobalTimer) {
         clearTimer()
@@ -354,6 +355,9 @@ export const useQuizSessionStore = defineStore(
           ...originalQuiz,
           questions: shuffle([...originalQuiz.questions], quizSeed.value ?? undefined),
         }
+      } else {
+        // A quiz edited to stop shuffling must not keep the previous order.
+        shuffledQuiz.value = null
       }
 
       const quiz = shuffledQuiz.value ?? originalQuiz

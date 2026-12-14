@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { shuffle } from '../../utils/array-utils'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('array-utils', () => {
   describe('shuffle', () => {
@@ -28,6 +32,15 @@ describe('array-utils', () => {
 
     it('should work with single element', () => {
       expect(shuffle([1])).toEqual([1])
+    })
+
+    it('should shuffle with Math.random when no seed is given', () => {
+      // A non-zero constant pins the permutation and the swap arithmetic of the
+      // unseeded branch, instead of only asserting that the result is a
+      // permutation.
+      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+
+      expect(shuffle([1, 2, 3])).toEqual([1, 3, 2])
     })
 
     it('should produce deterministic result with UUID seed', () => {

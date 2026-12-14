@@ -28,10 +28,22 @@ export default defineConfig({
       },
     },
     coverage: {
+      // Count the whole source tree, not only the files a test happens to
+      // import. The bootstrap, the declarations and the tests are excluded.
+      include: ['src/**/*.{ts,vue}'],
+      exclude: [
+        ...(configDefaults.coverage.exclude ?? []),
+        'src/__tests__/**',
+        'src/**/*.d.ts',
+        'src/vite-env.d.ts',
+        'src/main.ts',
+      ],
       // `lcov` is required by the SonarQube analysis; `text` for local feedback.
       reporter: ['text', 'lcov'],
       thresholds: {
         lines: 80,
+        branches: 80,
+        functions: 80,
       },
     },
   },

@@ -71,6 +71,27 @@ describe('useSeededRandom', () => {
     })
   })
 
+  it('should ignore an invalid seed from the URL and generate a new one', () => {
+    mockRoute.value = { query: { seed: 'not-a-uuid' }, params: {} }
+
+    const { ensureSeed } = useSeededRandom()
+
+    expect(ensureSeed()).toBe('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa')
+    expect(mockReplace).toHaveBeenCalledWith({
+      query: { seed: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' },
+    })
+  })
+
+  it('should ignore a valid UUID that is not version 4', () => {
+    // A valid v1 UUID: uuidValidate accepts it, but it cannot seed the shuffle.
+    mockRoute.value = { query: { seed: 'a8098c1a-f86e-11da-bd1a-00112444be1e' }, params: {} }
+
+    const { ensureSeed } = useSeededRandom()
+
+    expect(ensureSeed()).toBe('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa')
+    expect(mockReplace).toHaveBeenCalled()
+  })
+
   it('should generate seeds in UUID v4 format', () => {
     const { ensureSeed } = useSeededRandom()
 
