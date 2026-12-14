@@ -67,6 +67,16 @@ markdown.use({
   },
 })
 
+// Raw HTML survives sanitization (the allowed attributes and tags above), and
+// a hostile anchor can carry `rel="opener"`. Force the safe values on every
+// anchor that remains, whoever wrote it.
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.tagName === 'A') {
+    node.setAttribute('target', '_blank')
+    node.setAttribute('rel', 'noopener noreferrer')
+  }
+})
+
 /**
  * Render a Markdown fragment to sanitized HTML: no raw HTML survives, no
  * image, and every link opens in a new tab with the opener nulled. The
