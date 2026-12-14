@@ -68,6 +68,37 @@ function successNotifications() {
   )
 }
 
+type ConfirmationAction = 'Delete' | 'Duplicate'
+
+/** Seed the catalogue, mount the view and open one action's confirmation. */
+async function openAction(action: ConfirmationAction) {
+  const store = seedCatalogue()
+  const wrapper = await mountView()
+
+  await buttonNamed(wrapper, `${action} Algebra`).trigger('click')
+  await nextTick()
+
+  return { store, wrapper }
+}
+
+/** Cancel the open dialog with the keyboard, the path QUA-1 broke. */
+async function pressEnterOnCancel(wrapper: VueWrapper) {
+  const cancel = dialogButtonNamed(openDialog(wrapper), 'Cancel')
+  ;(cancel.element as HTMLButtonElement).focus()
+  await nextTick()
+
+  await cancel.trigger('keydown', { key: 'Enter' })
+  await nextTick()
+
+  return cancel
+}
+
+function expectCatalogueKept(store: ReturnType<typeof useQuizStore>, wrapper: VueWrapper) {
+  expect(store.quizzes.map((quiz) => quiz.title)).toEqual(['Algebra', 'Biology'])
+  expect(openDialogs(wrapper)).toHaveLength(1)
+  expect(successNotifications()).toHaveLength(0)
+}
+
 describe('QuizManagementView', () => {
   beforeEach(() => {
     setupTestPinia()
@@ -109,24 +140,13 @@ describe('QuizManagementView', () => {
   // QUA-1: Enter used to confirm through the dialog, so a keyboard user who
   // focused Cancel to back out deleted the quiz instead.
   it('keeps the quiz when Enter is pressed on the focused cancel button', async () => {
-    const store = seedCatalogue()
-    const wrapper = await mountView()
+    expect.hasAssertions()
+    const { store, wrapper } = await openAction('Delete')
 
-    await buttonNamed(wrapper, 'Delete Algebra').trigger('click')
-    await nextTick()
-
-    const cancel = dialogButtonNamed(openDialog(wrapper), 'Cancel')
-    ;(cancel.element as HTMLButtonElement).focus()
-    await nextTick()
+    const cancel = await pressEnterOnCancel(wrapper)
 
     expect(document.activeElement).toBe(cancel.element)
-
-    await cancel.trigger('keydown', { key: 'Enter' })
-    await nextTick()
-
-    expect(store.quizzes.map((quiz) => quiz.title)).toEqual(['Algebra', 'Biology'])
-    expect(openDialogs(wrapper)).toHaveLength(1)
-    expect(successNotifications()).toHaveLength(0)
+    expectCatalogueKept(store, wrapper)
   })
 
   it('deletes only the requested quiz when the confirmation is confirmed', async () => {
@@ -165,22 +185,12 @@ describe('QuizManagementView', () => {
   })
 
   it('keeps the catalogue unchanged when Enter is pressed on the duplication cancel button', async () => {
-    const store = seedCatalogue()
-    const wrapper = await mountView()
+    expect.hasAssertions()
+    const { store, wrapper } = await openAction('Duplicate')
 
-    await buttonNamed(wrapper, 'Duplicate Algebra').trigger('click')
-    await nextTick()
+    await pressEnterOnCancel(wrapper)
 
-    const cancel = dialogButtonNamed(openDialog(wrapper), 'Cancel')
-    ;(cancel.element as HTMLButtonElement).focus()
-    await nextTick()
-
-    await cancel.trigger('keydown', { key: 'Enter' })
-    await nextTick()
-
-    expect(store.quizzes.map((quiz) => quiz.title)).toEqual(['Algebra', 'Biology'])
-    expect(openDialogs(wrapper)).toHaveLength(1)
-    expect(successNotifications()).toHaveLength(0)
+    expectCatalogueKept(store, wrapper)
   })
 
   it('duplicates exactly one quiz when the duplication is confirmed', async () => {

@@ -407,7 +407,7 @@ describe('useQuizImportExport', () => {
       const document = JSON.stringify(validQuiz)
       const padded = document + ' '.repeat(documentByteLimit - document.length)
 
-      expect(padded.length).toBe(documentByteLimit)
+      expect(padded).toHaveLength(documentByteLimit)
       return padded
     }
 
