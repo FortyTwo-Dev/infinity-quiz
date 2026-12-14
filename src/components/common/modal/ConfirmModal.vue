@@ -41,10 +41,6 @@ function handleConfirm() {
   close()
   emit('confirm')
 }
-
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter') handleConfirm()
-}
 </script>
 
 <template>
@@ -53,7 +49,6 @@ function handleKeydown(event: KeyboardEvent) {
     :persistent="props.persistent"
     labelled-by="confirm-dialog-title"
     @close="handleCancel"
-    @keydown="handleKeydown"
   >
     <h2 v-if="props.title" id="confirm-dialog-title" class="it-h3">{{ props.title }}</h2>
 
