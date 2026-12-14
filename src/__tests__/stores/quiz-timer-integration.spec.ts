@@ -172,4 +172,58 @@ describe('Quiz Timer Integration', () => {
       expect(sessionStore.currentQuestionIndex).toBe(0)
     })
   })
+
+  describe('timer precedence', () => {
+    function selectMixedLimitQuiz(firstQuestionTimeLimit?: number) {
+      const quizStore = useQuizStore()
+      const sessionStore = useQuizSessionStore()
+      const firstQuestion: Quiz['questions'][number] = {
+        id: 'q1',
+        text: 'Q1',
+        options: ['A'],
+        correctAnswerIndex: 0,
+        ...(firstQuestionTimeLimit === undefined ? {} : { timeLimit: firstQuestionTimeLimit }),
+      }
+      const quiz: Quiz = {
+        id: 'mixed-limits',
+        title: 'Mixed limits',
+        description: 'Global and per-question limits',
+        timeLimit: 60,
+        questions: [firstQuestion, { id: 'q2', text: 'Q2', options: ['B'], correctAnswerIndex: 0 }],
+      }
+
+      quizStore.addQuiz(quiz)
+      sessionStore.selectQuiz('mixed-limits')
+
+      return sessionStore
+    }
+
+    it('prefers the first question limit over the global limit on selection', () => {
+      const sessionStore = selectMixedLimitQuiz(30)
+
+      expect(sessionStore.timeLeft).toBe(30)
+    })
+
+    it('prefers the first question limit over the global limit on restart', () => {
+      const sessionStore = selectMixedLimitQuiz(30)
+
+      sessionStore.restartQuiz()
+
+      expect(sessionStore.timeLeft).toBe(30)
+    })
+
+    it('falls back to the global limit on selection without a question limit', () => {
+      const sessionStore = selectMixedLimitQuiz()
+
+      expect(sessionStore.timeLeft).toBe(60)
+    })
+
+    it('falls back to the global limit on restart without a question limit', () => {
+      const sessionStore = selectMixedLimitQuiz()
+
+      sessionStore.restartQuiz()
+
+      expect(sessionStore.timeLeft).toBe(60)
+    })
+  })
 })

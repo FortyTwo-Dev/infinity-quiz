@@ -238,7 +238,9 @@ export const useQuizSessionStore = defineStore(
       }
 
       const quiz = shuffledQuiz.value ?? originalQuiz
-      const timeLimit = quiz.timeLimit ?? quiz.questions[0]?.timeLimit
+      // One precedence rule at start and restart: the question timer wins,
+      // the global timer is the fallback (docs/quiz-format.md).
+      const timeLimit = quiz.questions[0]?.timeLimit ?? quiz.timeLimit
       if (timeLimit !== undefined && timeLimit > 0) {
         startTimer(timeLimit)
       }
