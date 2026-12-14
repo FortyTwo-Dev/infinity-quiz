@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { validateQuizJSON, parseAndValidateQuizJSON } from '../../utils/validation'
+import { validateQuizJSON, parseAndValidateQuizJSON, QuizSchema } from '../../utils/validation'
 import { useQuizStore } from '../../stores/quiz/quiz-store'
 import { setupTestPinia } from '../stores/setup'
 
@@ -49,6 +49,32 @@ describe('import validation of question ids', () => {
 
     expect(accepts(payload)).toBe(true)
     expect(parses(payload)).toBe(true)
+  })
+
+  it('points at the second question id with its message', () => {
+    const payload = {
+      ...quiz,
+      questions: [question, { ...question, text: 'What is 2+3?' }],
+    }
+
+    const result = QuizSchema.safeParse(payload)
+
+    expect(result.success).toBe(false)
+    const issue = result.error?.issues[0]
+    expect(issue?.path).toEqual(['questions', 1, 'id'])
+    expect(issue?.message).toBe('Question ids must be unique within a quiz')
+  })
+
+  it('surfaces the duplicate id message through validateQuizJSON', () => {
+    const payload = {
+      ...quiz,
+      questions: [question, { ...question, text: 'What is 2+3?' }],
+    }
+
+    const result = validateQuizJSON(JSON.stringify(payload))
+
+    expect(result.valid).toBe(false)
+    expect(result.errors).toContain('Question ids must be unique within a quiz')
   })
 })
 
@@ -260,6 +286,26 @@ describe('import validation resource limits', () => {
         ...quiz,
         questions: [{ ...question, options: [longestAccepted, 'B'], correctAnswerIndex: 0 }],
       }
+
+      expect(accepts(payload)).toBe(true)
+      expect(parses(payload)).toBe(true)
+    })
+  })
+
+  describe('tag length', () => {
+    const maxTagLength = 50_000
+    const longestTag = 't'.repeat(maxTagLength)
+    const tooLongTag = 't'.repeat(maxTagLength + 1)
+
+    it('rejects a tag of 50 001 characters', () => {
+      const payload = { ...quiz, tags: [tooLongTag] }
+
+      expect(accepts(payload)).toBe(false)
+      expect(parses(payload)).toBe(false)
+    })
+
+    it('accepts a tag of 50 000 characters', () => {
+      const payload = { ...quiz, tags: [longestTag] }
 
       expect(accepts(payload)).toBe(true)
       expect(parses(payload)).toBe(true)

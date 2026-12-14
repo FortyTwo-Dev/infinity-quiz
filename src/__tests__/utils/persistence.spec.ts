@@ -77,6 +77,35 @@ describe('safeStorage', () => {
 
       expect(handler).toHaveBeenCalledWith(error)
     })
+
+    it('neither throws nor reports when no storage is available', () => {
+      withoutLocalStorage(() => {
+        expect(() => safeStorage.setItem(KEY, 'value')).not.toThrow()
+      })
+
+      expect(handler).not.toHaveBeenCalled()
+    })
+  })
+})
+
+describe('safeStorage without a registered handler', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.resetModules()
+  })
+
+  it('does not throw when the write fails', async () => {
+    vi.resetModules()
+    const fresh = await import('../../utils/persistence')
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('storage denied')
+    })
+
+    expect(() => fresh.safeStorage.setItem(KEY, 'value')).not.toThrow()
   })
 })
 
@@ -106,12 +135,24 @@ describe('quarantineStorage', () => {
     expect(readStorage(`${KEY}:quarantine`)).toBeNull()
   })
 
+  it('does nothing for an empty payload', () => {
+    quarantineStorage(KEY, '')
+
+    expect(readStorage(`${KEY}:quarantine`)).toBeNull()
+  })
+
   it('never throws when the quarantine write fails', () => {
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('storage denied')
     })
 
     expect(() => quarantineStorage(KEY, '{"broken":true}')).not.toThrow()
+  })
+
+  it('never throws when no storage is available', () => {
+    withoutLocalStorage(() => {
+      expect(() => quarantineStorage(KEY, 'raw')).not.toThrow()
+    })
   })
 })
 
