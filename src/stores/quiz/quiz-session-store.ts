@@ -274,9 +274,9 @@ export const useQuizSessionStore = defineStore(
       }
     }
 
-    const calculateScore = () => {
+    const calculateScore = (): number | null => {
       const quiz = currentQuiz.value
-      if (!quiz) return
+      if (!quiz) return null
 
       const scoring = quiz.multipleScoring ?? 'strict'
       let newScore = 0
@@ -285,6 +285,7 @@ export const useQuizSessionStore = defineStore(
       }
       // Keep the score readable when a multiple question earns a fraction.
       score.value = Math.round(newScore * 100) / 100
+      return newScore
     }
 
     const moveToQuestion = (index: number) => {
@@ -331,13 +332,14 @@ export const useQuizSessionStore = defineStore(
       if (isCompleted.value) return
 
       clearTimer()
-      calculateScore()
+      const exactScore = calculateScore()
       isCompleted.value = true
 
       const historyStore = useQuizHistoryStore()
       const quiz = currentQuiz.value
       if (quiz) {
-        const passed = isPassed(score.value, quiz.questions.length)
+        // The displayed score is rounded; the pass threshold reads the exact sum.
+        const passed = isPassed(exactScore ?? 0, quiz.questions.length)
         historyStore.addResult(quiz.id, score.value, quiz.questions.length, passed)
       }
     }
