@@ -73,6 +73,7 @@ describe('useQuizForm defaults', () => {
       maxSkips: undefined,
       enableReviewMode: false,
       feedbackEnabled: false,
+      multipleScoring: 'strict',
       theme: undefined,
       questions: [
         {
@@ -142,6 +143,49 @@ describe('useQuizForm defaults', () => {
     expect(values.questions[0]?.correctAnswer).toBe(false)
     expect(values.questions[0]).not.toHaveProperty('options')
     expect(values.questions[0]).not.toHaveProperty('correctAnswerIndex')
+  })
+
+  it('maps a stored multiple question into the form with its correct indices', () => {
+    useQuizStore().addQuiz(
+      quizBuilder({
+        id: 'quiz-1',
+        questions: [
+          {
+            type: 'multiple',
+            id: 'multiple-7',
+            text: 'Which are prime?',
+            options: ['2', '3', '4'],
+            correctAnswerIndices: [0, 1],
+          },
+        ],
+      }),
+    )
+
+    const { values } = mountForm('quiz-1')
+
+    expect(values.questions).toHaveLength(1)
+    expect(values.questions[0]?.type).toBe('multiple')
+    expect(values.questions[0]?.text).toBe('Which are prime?')
+    expect(values.questions[0]?.options).toEqual(['2', '3', '4'])
+    expect(values.questions[0]?.correctAnswerIndices).toEqual([0, 1])
+    expect(values.questions[0]).not.toHaveProperty('correctAnswerIndex')
+    expect(values.questions[0]).not.toHaveProperty('correctAnswer')
+  })
+
+  it('maps the stored multiple scoring mode into the form', () => {
+    useQuizStore().addQuiz(quizBuilder({ id: 'quiz-1', multipleScoring: 'partial' }))
+
+    const { values } = mountForm('quiz-1')
+
+    expect(values.multipleScoring).toBe('partial')
+  })
+
+  it('defaults the multiple scoring mode to strict for a stored quiz without one', () => {
+    useQuizStore().addQuiz(quizBuilder({ id: 'quiz-1' }))
+
+    const { values } = mountForm('quiz-1')
+
+    expect(values.multipleScoring).toBe('strict')
   })
 
   it('maps the stored theme selection to the form value', () => {
@@ -332,6 +376,113 @@ describe('useQuizForm defaults', () => {
 
     const stored = quizStore.quizzes[0]?.questions[0]
     expect(stored).toMatchObject({ type: 'boolean', correctAnswer: true })
+  })
+
+  it('submits a multiple question with its correct indices', async () => {
+    const quizStore = useQuizStore()
+    const form = mountForm()
+
+    form.setFieldValue('title', 'Multiple quiz')
+    form.setFieldValue('description', 'A quiz with a multiple-answer question')
+    form.setFieldValue('questions', [
+      {
+        type: 'multiple',
+        text: 'Which are prime?',
+        options: ['2', '3', '4'],
+        correctAnswerIndices: [0, 1],
+      },
+    ])
+
+    await form.submit()
+
+    expect(quizStore.quizzes).toHaveLength(1)
+    const stored = quizStore.quizzes[0]?.questions[0]
+    expect(stored).toMatchObject({
+      type: 'multiple',
+      text: 'Which are prime?',
+      options: ['2', '3', '4'],
+      correctAnswerIndices: [0, 1],
+    })
+    expect(stored).not.toHaveProperty('correctAnswerIndex')
+  })
+
+  it('submits the partial multiple scoring mode', async () => {
+    const quizStore = useQuizStore()
+    const form = mountForm()
+
+    fillValidQuiz(form)
+    form.setFieldValue('multipleScoring', 'partial')
+
+    await form.submit()
+
+    expect(quizStore.quizzes[0]?.multipleScoring).toBe('partial')
+  })
+
+  it('submits the strict multiple scoring mode by default', async () => {
+    const quizStore = useQuizStore()
+    const form = mountForm()
+
+    fillValidQuiz(form)
+
+    await form.submit()
+
+    expect(quizStore.quizzes[0]?.multipleScoring).toBe('strict')
+  })
+
+  it('validates a multiple question with options and at least one correct index', async () => {
+    const form = mountForm()
+
+    form.setFieldValue('title', 'Multiple quiz')
+    form.setFieldValue('description', 'A quiz with a multiple-answer question')
+    form.setFieldValue('questions', [
+      {
+        type: 'multiple',
+        text: 'Which are prime?',
+        options: ['2', '3', '4'],
+        correctAnswerIndices: [0, 1],
+      },
+    ])
+    form.goToStep(1)
+
+    await form.goToNextStep()
+
+    expect(form.currentStepIndex.value).toBe(2)
+    expect(form.currentStep.value).toBe('settings')
+  })
+
+  it('refuses the questions step for a multiple question without a correct index', async () => {
+    const form = mountForm()
+
+    form.setFieldValue('title', 'Multiple quiz')
+    form.setFieldValue('description', 'A quiz with a multiple-answer question')
+    form.setFieldValue('questions', [
+      {
+        type: 'multiple',
+        text: 'Which are prime?',
+        options: ['2', '3', '4'],
+        correctAnswerIndices: [],
+      },
+    ])
+    form.goToStep(1)
+
+    await form.goToNextStep()
+
+    expect(form.currentStepIndex.value).toBe(1)
+  })
+
+  it('refuses the questions step for a multiple question without options', async () => {
+    const form = mountForm()
+
+    form.setFieldValue('title', 'Multiple quiz')
+    form.setFieldValue('description', 'A quiz with a multiple-answer question')
+    form.setFieldValue('questions', [
+      { type: 'multiple', text: 'Which are prime?', correctAnswerIndices: [0] },
+    ])
+    form.goToStep(1)
+
+    await form.goToNextStep()
+
+    expect(form.currentStepIndex.value).toBe(1)
   })
 
   it('submits the selected theme as a theme selection', async () => {

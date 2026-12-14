@@ -1,7 +1,10 @@
 import type { ThemeSelection } from '../constants/themes'
 
 /** The kinds of question the app can carry. */
-export type QuestionType = 'single' | 'boolean'
+export type QuestionType = 'single' | 'boolean' | 'multiple'
+
+/** How a multiple-answer question is scored. */
+export type MultipleScoring = 'strict' | 'partial'
 
 /** Fields every question shares, whatever its type. */
 export interface QuestionBase {
@@ -26,10 +29,16 @@ export interface BooleanQuestion extends QuestionBase {
   correctAnswer: boolean
 }
 
-export type Question = SingleChoiceQuestion | BooleanQuestion
+export interface MultipleChoiceQuestion extends QuestionBase {
+  type: 'multiple'
+  options: string[]
+  correctAnswerIndices: number[]
+}
+
+export type Question = SingleChoiceQuestion | BooleanQuestion | MultipleChoiceQuestion
 
 /** A stored answer. It widens as the question types are added. */
-export type AnswerValue = number | boolean | null
+export type AnswerValue = number | boolean | number[] | null
 
 export interface Quiz {
   id: string
@@ -42,6 +51,7 @@ export interface Quiz {
   maxSkips?: number // Maximum number of questions that can be skipped (undefined = unlimited)
   enableReviewMode?: boolean // Whether to enable review mode after quiz completion
   feedbackEnabled?: boolean // Whether to show immediate feedback after answer selection
+  multipleScoring?: MultipleScoring // How the multiple-answer questions are scored (default strict)
   category?: string // Quiz category for organization
   tags?: string[] // Additional tags for filtering and search
   theme?: ThemeSelection // Mode and accent this quiz is played with; falls back to the default theme

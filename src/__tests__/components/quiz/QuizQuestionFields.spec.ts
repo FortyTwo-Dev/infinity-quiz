@@ -230,7 +230,7 @@ describe('QuizQuestionFields', () => {
   })
 
   describe('question type', () => {
-    it('offers a question-type selector with the True/False option', () => {
+    it('offers a question-type selector with every question type', () => {
       const { wrapper } = mountStep()
 
       const typeSelect = control(wrapper, 'Question type')
@@ -239,6 +239,7 @@ describe('QuizQuestionFields', () => {
       expect(typeSelect!.findAll('option').map((option) => option.text())).toEqual([
         'Single choice',
         'True / False',
+        'Multiple choice',
       ])
     })
 
@@ -281,6 +282,110 @@ describe('QuizQuestionFields', () => {
       expect((control(wrapper, 'False')!.element as HTMLInputElement).checked).toBe(true)
       expect(control(wrapper, 'Add option')).toBeUndefined()
       expect(control(wrapper, 'Mark option 1 as correct')).toBeUndefined()
+    })
+
+    describe('multiple question', () => {
+      function mountMultiple() {
+        return mountInForm(QuizQuestionFields, {
+          initialValues: {
+            questions: [
+              {
+                type: 'multiple',
+                text: 'Which are prime?',
+                options: ['2', '3', '4'],
+                correctAnswerIndices: [0],
+              },
+            ],
+          },
+          props: { questionIndex: 0, totalQuestions: 1, canRemove: false },
+        })
+      }
+
+      function correctnessControls(wrapper: Wrapper) {
+        return wrapper.findAll('input[type="checkbox"]')
+      }
+
+      it('stores the multiple type when the selector is switched', async () => {
+        const { wrapper, form } = mountStep()
+
+        await control(wrapper, 'Question type')!.setValue('multiple')
+        await nextTick()
+
+        expect(form.values.questions[0]?.type).toBe('multiple')
+      })
+
+      it('shows the options editor with one checkbox per option and no correct-answer radio', async () => {
+        const { wrapper } = mountStep()
+
+        await control(wrapper, 'Question type')!.setValue('multiple')
+        await nextTick()
+
+        expect(control(wrapper, 'Option 1')).toBeDefined()
+        expect(control(wrapper, 'Option 2')).toBeDefined()
+        expect(control(wrapper, 'Add option')).toBeDefined()
+        expect(control(wrapper, 'Mark option 1 as correct')!.element.tagName).toBe('INPUT')
+        expect(
+          (control(wrapper, 'Mark option 1 as correct')!.element as HTMLInputElement).type,
+        ).toBe('checkbox')
+        expect(correctnessControls(wrapper)).toHaveLength(2)
+        expect(wrapper.findAll('input[type="radio"]')).toHaveLength(0)
+      })
+
+      it('stores the index of a checked option in the correct-index set', async () => {
+        const { wrapper, form } = mountStep()
+        await control(wrapper, 'Question type')!.setValue('multiple')
+        await nextTick()
+
+        await control(wrapper, 'Mark option 2 as correct')!.setValue(true)
+        await nextTick()
+
+        expect(form.values.questions[0]?.correctAnswerIndices).toEqual([1])
+      })
+
+      it('keeps every checked index, sorted', async () => {
+        const { wrapper, form } = mountMultiple()
+
+        await control(wrapper, 'Mark option 3 as correct')!.setValue(true)
+        await nextTick()
+
+        expect(form.values.questions[0]?.correctAnswerIndices).toEqual([0, 2])
+      })
+
+      it('removes the index when an option is unchecked', async () => {
+        const { wrapper, form } = mountMultiple()
+
+        await control(wrapper, 'Mark option 1 as correct')!.setValue(false)
+        await nextTick()
+
+        expect(form.values.questions[0]?.correctAnswerIndices).toEqual([])
+      })
+
+      it('reflects a stored multiple question in the editor', () => {
+        const { wrapper } = mountMultiple()
+
+        expect(
+          (control(wrapper, 'Mark option 1 as correct')!.element as HTMLInputElement).checked,
+        ).toBe(true)
+        expect(
+          (control(wrapper, 'Mark option 2 as correct')!.element as HTMLInputElement).checked,
+        ).toBe(false)
+        expect(
+          (control(wrapper, 'Mark option 3 as correct')!.element as HTMLInputElement).checked,
+        ).toBe(false)
+        expect((control(wrapper, 'Option 1')!.element as HTMLInputElement).value).toBe('2')
+      })
+
+      it('keeps the options and the correct indices across a type switch', async () => {
+        const { wrapper, form } = mountMultiple()
+
+        await control(wrapper, 'Question type')!.setValue('single')
+        await nextTick()
+        await control(wrapper, 'Question type')!.setValue('multiple')
+        await nextTick()
+
+        expect(form.values.questions[0]?.options).toEqual(['2', '3', '4'])
+        expect(form.values.questions[0]?.correctAnswerIndices).toEqual([0])
+      })
     })
   })
 })

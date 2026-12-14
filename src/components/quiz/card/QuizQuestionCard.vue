@@ -2,8 +2,10 @@
 import { ItCard, ItCardBody, ItCardTitle } from '@/components/itheme'
 import type { AnswerValue, Question } from '@/types'
 import type { QuestionOption } from '@/composables'
+import { hasAnswer } from '../../../utils/answer'
 import { MarkdownContent } from '../content'
 import QuizAnswerBoolean from './QuizAnswerBoolean.vue'
+import QuizAnswerMultiple from './QuizAnswerMultiple.vue'
 import QuizAnswerSingle from './QuizAnswerSingle.vue'
 import QuizQuestionActions from './QuizQuestionActions.vue'
 
@@ -55,6 +57,15 @@ const emit = defineEmits<{
         :is-current-question-verified="isCurrentQuestionVerified"
         @select="emit('select', $event)"
       />
+      <QuizAnswerMultiple
+        v-else-if="question.type === 'multiple'"
+        :question="question"
+        :question-options="questionOptions"
+        :selected-answer="selectedAnswer"
+        :is-answer-verified="isAnswerVerified"
+        :is-current-question-verified="isCurrentQuestionVerified"
+        @select="emit('select', $event)"
+      />
       <QuizAnswerSingle
         v-else
         :question="question"
@@ -72,7 +83,7 @@ const emit = defineEmits<{
         :remaining-skips="remainingSkips"
         :has-feedback-enabled="hasFeedbackEnabled"
         :is-current-question-verified="isCurrentQuestionVerified"
-        :selected-answer="selectedAnswer"
+        :has-answer="hasAnswer(question, selectedAnswer)"
         :has-time-limit="hasTimeLimit"
         @previous="emit('previous')"
         @skip="emit('skip')"

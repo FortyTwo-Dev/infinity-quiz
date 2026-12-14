@@ -27,12 +27,15 @@ const options = computed(() => {
 })
 
 function isSelected(optionIndex: number): boolean {
-  return props.questionResult.userAnswer === optionIndex
+  const answer = props.questionResult.userAnswer
+  return Array.isArray(answer) ? answer.includes(optionIndex) : answer === optionIndex
 }
 
 function isCorrectOption(optionIndex: number): boolean {
   const question = props.questionResult.question
-  return question.type !== 'boolean' && optionIndex === question.correctAnswerIndex
+  if (question.type === 'multiple') return question.correctAnswerIndices.includes(optionIndex)
+  if (question.type === 'boolean') return false
+  return optionIndex === question.correctAnswerIndex
 }
 
 /** A row is in one of four states; the state drives the styling, not a stack

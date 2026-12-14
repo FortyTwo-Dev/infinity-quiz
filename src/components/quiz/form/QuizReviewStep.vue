@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ItBadge, ItCard, ItCardBody, ItCardTitle } from '@/components/itheme'
-import type { QuizFormValues } from '@/utils/validation'
+import type { FormQuestion, QuizFormValues } from '@/utils/validation'
 import { MarkdownContent } from '../content'
 
 interface Props {
@@ -27,8 +27,18 @@ const settings = computed<SettingRow[]>(() => [
   { label: 'Shuffle answers', value: props.values.shuffleAnswers ? 'Yes' : 'No' },
   { label: 'Review mode', value: props.values.enableReviewMode ? 'Yes' : 'No' },
   { label: 'Immediate feedback', value: props.values.feedbackEnabled ? 'Yes' : 'No' },
+  {
+    label: 'Multiple scoring',
+    value: props.values.multipleScoring === 'partial' ? 'Partial credit' : 'All or nothing',
+  },
   { label: 'Theme', value: props.values.theme ?? 'Default' },
 ])
+
+function isCorrectOption(question: FormQuestion, optionIndex: number): boolean {
+  if (question.type === 'multiple')
+    return question.correctAnswerIndices?.includes(optionIndex) ?? false
+  return optionIndex === question.correctAnswerIndex
+}
 </script>
 
 <template>
@@ -75,10 +85,10 @@ const settings = computed<SettingRow[]>(() => [
             <li
               v-for="(option, optionIndex) in question.options ?? []"
               :key="optionIndex"
-              :class="{ 'quiz-review-option-correct': optionIndex === question.correctAnswerIndex }"
+              :class="{ 'quiz-review-option-correct': isCorrectOption(question, optionIndex) }"
             >
               {{ optionLetters[optionIndex] ?? '?' }}. {{ option }}
-              <span v-if="optionIndex === question.correctAnswerIndex"> (correct)</span>
+              <span v-if="isCorrectOption(question, optionIndex)"> (correct)</span>
             </li>
           </ul>
           <p v-else class="quiz-review-boolean">

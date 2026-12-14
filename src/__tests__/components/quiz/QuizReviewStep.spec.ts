@@ -17,7 +17,15 @@ type BooleanFormQuestion = {
   context?: string
 }
 
-type FormQuestion = SingleFormQuestion | BooleanFormQuestion
+type MultipleFormQuestion = {
+  type: 'multiple'
+  text: string
+  options: string[]
+  correctAnswerIndices: number[]
+  context?: string
+}
+
+type FormQuestion = SingleFormQuestion | BooleanFormQuestion | MultipleFormQuestion
 
 type ReviewValues = {
   title: string
@@ -27,6 +35,7 @@ type ReviewValues = {
   theme?: string
   timeLimit?: number
   maxSkips?: number
+  multipleScoring?: 'strict' | 'partial'
   shuffleQuestions: boolean
   shuffleAnswers: boolean
   enableReviewMode: boolean
@@ -83,6 +92,7 @@ const settingLabels = [
   'Shuffle answers',
   'Review mode',
   'Immediate feedback',
+  'Multiple scoring',
   'Theme',
 ]
 
@@ -113,12 +123,24 @@ describe('QuizReviewStep', () => {
     expect(rendered).toContain('science')
   })
 
-  it('renders the seven setting rows in order', () => {
+  it('renders the eight setting rows in order', () => {
     const rendered = text(mountStep())
 
     const positions = settingLabels.map((label) => rendered.indexOf(label))
     expect(positions.every((position) => position >= 0)).toBe(true)
     expect(positions).toEqual([...positions].sort((left, right) => left - right))
+  })
+
+  it('shows the strict multiple scoring mode as All or nothing', () => {
+    expect(
+      hasRow(text(mountStep({ multipleScoring: 'strict' })), 'Multiple scoring', 'All or nothing'),
+    ).toBe(true)
+  })
+
+  it('shows the partial multiple scoring mode as Partial credit', () => {
+    expect(
+      hasRow(text(mountStep({ multipleScoring: 'partial' })), 'Multiple scoring', 'Partial credit'),
+    ).toBe(true)
   })
 
   it('renders the time limit in seconds', () => {
@@ -258,6 +280,38 @@ describe('QuizReviewStep', () => {
       })
 
       expect(wrapper.find('.quiz-review-boolean').text()).toContain('Correct answer: False')
+    })
+  })
+
+  describe('multiple question', () => {
+    const multipleQuestion: MultipleFormQuestion = {
+      type: 'multiple',
+      text: 'Which are prime?',
+      options: ['2', '3', '4'],
+      correctAnswerIndices: [0, 2],
+    }
+
+    it('marks every correct option and leaves the others unmarked', () => {
+      const wrapper = mountStep({ questions: [multipleQuestion] })
+
+      const rendered = text(wrapper)
+      expect(rendered).toContain('1. Which are prime?')
+      expect(new RegExp('A\\.\\s*2\\s*\\(correct\\)').test(rendered)).toBe(true)
+      expect(new RegExp('B\\.\\s*3\\s*\\(correct\\)').test(rendered)).toBe(false)
+      expect(new RegExp('C\\.\\s*4\\s*\\(correct\\)').test(rendered)).toBe(true)
+    })
+
+    it('renders the option list rather than the boolean answer line', () => {
+      const wrapper = mountStep({ questions: [multipleQuestion] })
+
+      expect(wrapper.find('ul.quiz-review-options').exists()).toBe(true)
+      expect(wrapper.find('.quiz-review-boolean').exists()).toBe(false)
+    })
+
+    it('shows the multiple scoring mode next to the other settings', () => {
+      const rendered = text(mountStep({ multipleScoring: 'partial' }))
+
+      expect(hasRow(rendered, 'Multiple scoring', 'Partial credit')).toBe(true)
     })
   })
 })

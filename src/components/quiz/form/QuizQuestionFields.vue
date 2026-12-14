@@ -45,6 +45,19 @@ function removeOptionAt(optionIndex: number) {
   if (optionFields.value.length <= 2) return
   removeOption(optionIndex)
 }
+
+interface CorrectField {
+  value?: unknown
+  onChange: (value: unknown) => void
+}
+
+function toggleCorrectIndex(field: CorrectField, optionIndex: number, checked: boolean): void {
+  const current = Array.isArray(field.value) ? (field.value as number[]) : []
+  const next = new Set(current)
+  if (checked) next.add(optionIndex)
+  else next.delete(optionIndex)
+  field.onChange([...next].sort((a, b) => a - b))
+}
 </script>
 
 <template>
@@ -137,13 +150,21 @@ function removeOptionAt(optionIndex: number) {
           >
             <ItOption value="single" text="Single choice" />
             <ItOption value="boolean" text="True / False" />
+            <ItOption value="multiple" text="Multiple choice" />
           </ItSelect>
         </ItField>
       </Field>
 
       <div v-if="questionType !== 'boolean'" class="quiz-options">
         <span class="quiz-options-label">Options</span>
-        <Field v-slot="{ field: correctField }" :name="`${basePath}.correctAnswerIndex`">
+        <Field
+          v-slot="{ field: correctField }"
+          :name="
+            questionType === 'multiple'
+              ? `${basePath}.correctAnswerIndices`
+              : `${basePath}.correctAnswerIndex`
+          "
+        >
           <div class="quiz-option-list">
             <div
               v-for="(optionField, optionIndex) in optionFields"
@@ -151,6 +172,23 @@ function removeOptionAt(optionIndex: number) {
               class="quiz-option-row"
             >
               <input
+                v-if="questionType === 'multiple'"
+                type="checkbox"
+                class="it-checkbox-primary"
+                :checked="
+                  Array.isArray(correctField.value) && correctField.value.includes(optionIndex)
+                "
+                :aria-label="`Mark option ${optionIndex + 1} as correct`"
+                @change="
+                  toggleCorrectIndex(
+                    correctField,
+                    optionIndex,
+                    ($event.target as HTMLInputElement).checked,
+                  )
+                "
+              />
+              <input
+                v-else
                 type="radio"
                 class="it-radio-primary"
                 :name="`correct-${questionIndex}`"

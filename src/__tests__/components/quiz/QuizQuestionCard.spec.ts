@@ -22,12 +22,22 @@ type BooleanQuestion = {
   context?: string
 }
 
-type Question = SingleQuestion | BooleanQuestion
+type MultipleQuestion = {
+  type: 'multiple'
+  id: string
+  text: string
+  options: string[]
+  correctAnswerIndices: number[]
+  timeLimit?: number
+  context?: string
+}
+
+type Question = SingleQuestion | BooleanQuestion | MultipleQuestion
 
 type CardProps = {
   question: Question
   questionOptions: { option: string; originalIndex: number }[]
-  selectedAnswer: number | boolean | null
+  selectedAnswer: number | number[] | boolean | null
   isAnswerVerified: boolean
   isCurrentQuestionVerified: boolean
   hasPreviousQuestion: boolean
@@ -324,6 +334,129 @@ describe('QuizQuestionCard', () => {
         { text: 'True', state: 'correct' },
         { text: 'False', state: 'wrong' },
       ])
+    })
+  })
+
+  describe('multiple question', () => {
+    const multipleQuestion: MultipleQuestion = {
+      type: 'multiple',
+      id: 'q-m',
+      text: 'Which are prime?',
+      options: ['2', '3', '4'],
+      correctAnswerIndices: [0, 1],
+    }
+
+    const multipleOptions = [
+      { option: '2', originalIndex: 0 },
+      { option: '3', originalIndex: 1 },
+      { option: '4', originalIndex: 2 },
+    ]
+
+    function checkboxes(wrapper: VueWrapper) {
+      return wrapper.findAll('input[type="checkbox"]')
+    }
+
+    function checkboxLabels(wrapper: VueWrapper): string[] {
+      return checkboxes(wrapper).map((checkbox) => {
+        const element = checkbox.element as HTMLInputElement
+        return element.labels?.[0]?.textContent?.trim() ?? ''
+      })
+    }
+
+    it('renders a checkbox per option instead of the single-choice radios', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        questionOptions: multipleOptions,
+      })
+
+      expect(checkboxes(wrapper)).toHaveLength(3)
+      expect(checkboxLabels(wrapper)).toEqual(['2', '3', '4'])
+      expect(radios(wrapper)).toHaveLength(0)
+    })
+
+    it('gives each checkbox the original index as its value', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        questionOptions: [
+          { option: '4', originalIndex: 2 },
+          { option: '2', originalIndex: 0 },
+          { option: '3', originalIndex: 1 },
+        ],
+      })
+
+      const inputs = checkboxes(wrapper).map((box) => box.element as HTMLInputElement)
+      expect(inputs.map((input) => input.value)).toEqual(['2', '0', '1'])
+    })
+
+    it('emits a number array carrying the original index when an option is checked', async () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        questionOptions: multipleOptions,
+      })
+
+      await checkboxes(wrapper)[2]!.setValue(true)
+
+      expect(wrapper.emitted('select')?.[0]).toEqual([[2]])
+    })
+
+    it('marks the selected options before verification', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        questionOptions: multipleOptions,
+        selectedAnswer: [0, 2],
+      })
+
+      expect(optionStates(wrapper)).toEqual([
+        { text: '2', state: 'selected' },
+        { text: '3', state: 'plain' },
+        { text: '4', state: 'selected' },
+      ])
+    })
+
+    it('marks the correct options and the selected wrong one once verified', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        questionOptions: multipleOptions,
+        selectedAnswer: [0, 2],
+        isAnswerVerified: true,
+        isCurrentQuestionVerified: true,
+      })
+
+      expect(optionStates(wrapper)).toEqual([
+        { text: '2', state: 'correct' },
+        { text: '3', state: 'correct' },
+        { text: '4', state: 'wrong' },
+      ])
+    })
+
+    it('disables the checkboxes once verified', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        questionOptions: multipleOptions,
+        selectedAnswer: [0],
+        isAnswerVerified: true,
+        isCurrentQuestionVerified: true,
+      })
+
+      for (const checkbox of checkboxes(wrapper)) {
+        expect(checkbox.attributes('disabled')).toBeDefined()
+      }
+    })
+
+    it('keeps the question text as the heading above the checkbox group', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        questionOptions: multipleOptions,
+      })
+
+      expect(
+        wrapper
+          .findAll('h1,h2,h3,h4,h5,h6')
+          .some((heading) => heading.text() === multipleQuestion.text),
+      ).toBe(true)
+      expect(wrapper.html().indexOf('type="checkbox"')).toBeGreaterThan(
+        wrapper.html().indexOf(multipleQuestion.text),
+      )
     })
   })
 })

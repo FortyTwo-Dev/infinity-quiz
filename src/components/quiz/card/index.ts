@@ -1,4 +1,5 @@
 export { default as QuizAnswerBoolean } from './QuizAnswerBoolean.vue'
+export { default as QuizAnswerMultiple } from './QuizAnswerMultiple.vue'
 export { default as QuizAnswerSingle } from './QuizAnswerSingle.vue'
 export { default as QuizLaunchCard } from './QuizLaunchCard.vue'
 export { default as QuizManageCard } from './QuizManageCard.vue'

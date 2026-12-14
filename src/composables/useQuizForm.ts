@@ -40,6 +40,7 @@ function createEmptyValues(): QuizFormValues {
     maxSkips: undefined,
     enableReviewMode: false,
     feedbackEnabled: false,
+    multipleScoring: 'strict',
     questions: [createEmptyQuestion()],
     theme: undefined,
   }
@@ -57,6 +58,7 @@ function quizToFormValues(quiz: Quiz): QuizFormValues {
     maxSkips: quiz.maxSkips,
     enableReviewMode: quiz.enableReviewMode ?? false,
     feedbackEnabled: quiz.feedbackEnabled ?? false,
+    multipleScoring: quiz.multipleScoring ?? 'strict',
     questions: quiz.questions.map((q) => {
       if (q.type === 'boolean') {
         return {
@@ -65,6 +67,19 @@ function quizToFormValues(quiz: Quiz): QuizFormValues {
           text: q.text,
           context: q.context,
           correctAnswer: q.correctAnswer,
+          timeLimit: q.timeLimit,
+          shuffleAnswers: q.shuffleAnswers,
+          explanation: q.explanation,
+        }
+      }
+      if (q.type === 'multiple') {
+        return {
+          type: 'multiple' as const,
+          id: q.id,
+          text: q.text,
+          context: q.context,
+          options: [...q.options],
+          correctAnswerIndices: [...q.correctAnswerIndices],
           timeLimit: q.timeLimit,
           shuffleAnswers: q.shuffleAnswers,
           explanation: q.explanation,
@@ -99,6 +114,7 @@ function formValuesToQuiz(values: QuizFormValues, quizId: string): Quiz {
     maxSkips: values.maxSkips,
     enableReviewMode: values.enableReviewMode,
     feedbackEnabled: values.feedbackEnabled,
+    multipleScoring: values.multipleScoring ?? 'strict',
     questions: values.questions.map((q, index) => {
       // Reuse the existing id when editing; assign one for new questions.
       const base = {
@@ -111,6 +127,14 @@ function formValuesToQuiz(values: QuizFormValues, quizId: string): Quiz {
       }
       if (q.type === 'boolean') {
         return { ...base, type: 'boolean' as const, correctAnswer: q.correctAnswer ?? true }
+      }
+      if (q.type === 'multiple') {
+        return {
+          ...base,
+          type: 'multiple' as const,
+          options: q.options ?? [],
+          correctAnswerIndices: q.correctAnswerIndices ?? [],
+        }
       }
       return {
         ...base,
@@ -177,6 +201,11 @@ export function useQuizForm(quizId?: string) {
         paths.push(`questions[${index}].text` as Path<QuizFormValues>)
         if (question.type === 'boolean') {
           paths.push(`questions[${index}].correctAnswer` as Path<QuizFormValues>)
+        } else if (question.type === 'multiple') {
+          paths.push(
+            `questions[${index}].options` as Path<QuizFormValues>,
+            `questions[${index}].correctAnswerIndices` as Path<QuizFormValues>,
+          )
         } else {
           paths.push(
             `questions[${index}].options` as Path<QuizFormValues>,
@@ -194,6 +223,15 @@ export function useQuizForm(quizId?: string) {
     if (paths.length > 0) {
       const results = await Promise.all(paths.map((path) => validateField(path)))
       if (results.some((r) => !r.valid)) return false
+    }
+    // Field validation does not run the object-level refinements (a multiple
+    // question's correct set, a single question's cross-field range). Refuse a
+    // questions step that still carries a question error.
+    if (
+      currentStep.value === 'questions' &&
+      Object.keys(errors.value).some((key) => key === 'questions' || key.startsWith('questions.'))
+    ) {
+      return false
     }
     if (!isLastStep.value) currentStepIndex.value += 1
     return true

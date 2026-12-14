@@ -4,7 +4,7 @@ import { useQuizStore } from './quiz-store'
 import { useQuizHistoryStore } from './quiz-history-store'
 import { isPassed } from '../../utils/score'
 import { shuffle } from '../../utils/array-utils'
-import { isAnswerCorrect } from '../../utils/answer'
+import { getQuestionScore, isAnswerCorrect } from '../../utils/answer'
 import { STORAGE_KEYS } from '../../constants'
 import type { AnswerValue, Quiz, QuestionResult } from '../../types/quiz'
 
@@ -275,13 +275,13 @@ export const useQuizSessionStore = defineStore(
       const quiz = currentQuiz.value
       if (!quiz) return
 
+      const scoring = quiz.multipleScoring ?? 'strict'
       let newScore = 0
       for (const question of quiz.questions) {
-        if (isAnswerCorrect(question, selectedAnswers.value[question.id] ?? null)) {
-          newScore += 1
-        }
+        newScore += getQuestionScore(question, selectedAnswers.value[question.id] ?? null, scoring)
       }
-      score.value = newScore
+      // Keep the score readable when a multiple question earns a fraction.
+      score.value = Math.round(newScore * 100) / 100
     }
 
     const moveToQuestion = (index: number) => {

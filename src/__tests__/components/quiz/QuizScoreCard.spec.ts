@@ -122,4 +122,24 @@ describe('QuizScoreCard', () => {
     expect(bar.props('max')).toBe(0)
     expect(statValues(wrapper)[1]).toBe('Failed')
   })
+
+  it('reads a fractional score without trailing zeros', () => {
+    const wrapper = mountCard({ score: 1.5, totalQuestions: 2, percentage: 75, passed: true })
+
+    expect(paragraphTexts(wrapper)).toContain('1.5/2')
+  })
+
+  it('reads a whole score without a decimal part', () => {
+    const wrapper = mountCard({ score: 2, totalQuestions: 2, percentage: 100, passed: true })
+
+    expect(paragraphTexts(wrapper)).toContain('2/2')
+  })
+
+  it('feeds the fractional score into the progress bar', () => {
+    const wrapper = mountCard({ score: 1.5, totalQuestions: 2, percentage: 75, passed: true })
+    const bar = wrapper.findComponent(ItProgress)
+
+    expect(bar.props('value')).toBe(1.5)
+    expect(bar.props('max')).toBe(2)
+  })
 })
