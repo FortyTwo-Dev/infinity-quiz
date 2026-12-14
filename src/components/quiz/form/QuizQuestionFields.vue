@@ -41,8 +41,22 @@ function addOption() {
   pushOption('')
 }
 
-function removeOptionAt(optionIndex: number) {
+function removeOptionAt(optionIndex: number, correctField: CorrectField) {
   if (optionFields.value.length <= 2) return
+
+  // Correctness is positional: removing an option shifts every later index,
+  // and removing the correct single option would leave an invalid index.
+  const value = correctField.value
+  if (Array.isArray(value)) {
+    const next = value
+      .filter((index) => index !== optionIndex)
+      .map((index) => (index > optionIndex ? index - 1 : index))
+    correctField.onChange(next)
+  } else if (typeof value === 'number') {
+    if (value > optionIndex) correctField.onChange(value - 1)
+    else if (value === optionIndex) correctField.onChange(undefined)
+  }
+
   removeOption(optionIndex)
 }
 
@@ -216,7 +230,7 @@ function toggleCorrectIndex(field: CorrectField, optionIndex: number, checked: b
                 size="sm"
                 :disabled="optionFields.length <= 2"
                 :aria-label="`Remove option ${optionIndex + 1}`"
-                @click="removeOptionAt(optionIndex)"
+                @click="removeOptionAt(optionIndex, correctField)"
               >
                 <PhTrash :size="16" />
               </ItButton>
