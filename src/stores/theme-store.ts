@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { DEFAULT_THEME, type ThemeSelection } from '../constants/themes'
 import { STORAGE_KEYS } from '../constants'
 import { normalizeGlobalTheme, normalizeQuizTheme } from '../utils/theme'
+import { safeStorage } from '../utils/persistence'
 
 function writeDomTheme(selection: ThemeSelection) {
   if (typeof document === 'undefined') return
@@ -56,6 +57,7 @@ export const useThemeStore = defineStore(
     persist: {
       key: STORAGE_KEYS.theme,
       pick: ['globalTheme'],
+      storage: safeStorage,
     },
   },
 )

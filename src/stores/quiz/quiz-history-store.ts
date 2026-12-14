@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { QuizResult, QuizStats, GlobalStats } from '../../types/quiz'
+import { QuizResultSchema } from '../../utils/validation'
+import { quarantineStorage, safeStorage } from '../../utils/persistence'
 import { STORAGE_KEYS } from '../../constants'
+import { useNotificationStore } from '../notification-store'
 
 /** Results for a single quiz ordered chronologically (oldest first). */
 function sortByDateAsc(results: QuizResult[]): QuizResult[] {
@@ -39,8 +42,7 @@ export const useQuizHistoryStore = defineStore(
       const percentages = quizResults.map(toPercentage)
       const bestPercentage = Math.max(...percentages)
       const averagePercentage = percentages.reduce((sum, p) => sum + p, 0) / percentages.length
-      const passRate =
-        (quizResults.filter((r) => r.passed).length / quizResults.length) * 100
+      const passRate = (quizResults.filter((r) => r.passed).length / quizResults.length) * 100
 
       return {
         attempts: quizResults.length,
@@ -135,6 +137,42 @@ export const useQuizHistoryStore = defineStore(
       results.value = results.value.filter((r) => r.quizId !== quizId)
     }
 
+    /**
+     * Validate the rehydrated history before the statistics screen trusts it.
+     * Invalid entries are dropped and the raw payload is quarantined.
+     */
+    const rehydrate = () => {
+      const raw = safeStorage.getItem(STORAGE_KEYS.history)
+
+      if (!Array.isArray(results.value)) {
+        quarantineStorage(STORAGE_KEYS.history, raw)
+        results.value = []
+        useNotificationStore().addNotification(
+          'The stored attempt history could not be read and was reset.',
+          'error',
+        )
+        return
+      }
+
+      const valid: QuizResult[] = []
+      let rejected = false
+      for (const candidate of results.value) {
+        const result = QuizResultSchema.safeParse(candidate)
+        if (result.success) valid.push(result.data)
+        else rejected = true
+      }
+
+      if (rejected) {
+        quarantineStorage(STORAGE_KEYS.history, raw)
+        useNotificationStore().addNotification(
+          'Some stored attempt results could not be read and were skipped.',
+          'error',
+        )
+      }
+
+      results.value = valid
+    }
+
     return {
       // State
       results,
@@ -149,6 +187,7 @@ export const useQuizHistoryStore = defineStore(
       getAverageByQuiz,
 
       // Actions
+      rehydrate,
       addResult,
       clearResults,
       clearResultByQuizId,
@@ -158,6 +197,8 @@ export const useQuizHistoryStore = defineStore(
     persist: {
       key: STORAGE_KEYS.history,
       pick: ['results'],
+      storage: safeStorage,
+      afterHydrate: ({ store }) => (store as unknown as { rehydrate: () => void }).rehydrate(),
     },
   },
 )

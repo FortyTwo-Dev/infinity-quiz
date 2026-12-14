@@ -5,7 +5,10 @@ import { useQuizHistoryStore } from './quiz-history-store'
 import { isPassed } from '../../utils/score'
 import { shuffle } from '../../utils/array-utils'
 import { getQuestionScore, isAnswerCorrect } from '../../utils/answer'
+import { SessionSchema } from '../../utils/validation'
+import { quarantineStorage, safeStorage } from '../../utils/persistence'
 import { STORAGE_KEYS } from '../../constants'
+import { useNotificationStore } from '../notification-store'
 import type { AnswerValue, Quiz, QuestionResult } from '../../types/quiz'
 
 export const useQuizSessionStore = defineStore(
@@ -392,6 +395,58 @@ export const useQuizSessionStore = defineStore(
       return selectedAnswers.value[questionId] ?? null
     }
 
+    /**
+     * Validate the rehydrated attempt before the play screen trusts it. A
+     * malformed payload starts a fresh attempt instead of breaking the screen;
+     * the raw payload is quarantined first.
+     */
+    const rehydrate = () => {
+      const raw = safeStorage.getItem(STORAGE_KEYS.session)
+      const result = SessionSchema.safeParse({
+        currentQuizId: currentQuizId.value,
+        currentQuestionIndex: currentQuestionIndex.value,
+        selectedAnswers: selectedAnswers.value,
+        skippedQuestions: skippedQuestions.value,
+        verifiedQuestions: verifiedQuestions.value,
+        score: score.value,
+        isCompleted: isCompleted.value,
+        shuffledQuiz: shuffledQuiz.value,
+        quizSeed: quizSeed.value,
+        timeLeft: timeLeft.value,
+      })
+
+      if (!result.success) {
+        quarantineStorage(STORAGE_KEYS.session, raw)
+        clearTimer()
+        currentQuizId.value = null
+        currentQuestionIndex.value = 0
+        selectedAnswers.value = {}
+        skippedQuestions.value = {}
+        verifiedQuestions.value = {}
+        score.value = 0
+        isCompleted.value = false
+        shuffledQuiz.value = null
+        quizSeed.value = null
+        timeLeft.value = null
+        useNotificationStore().addNotification(
+          'The stored attempt could not be restored; a new attempt starts.',
+          'error',
+        )
+        return
+      }
+
+      currentQuizId.value = result.data.currentQuizId
+      currentQuestionIndex.value = result.data.currentQuestionIndex
+      selectedAnswers.value = result.data.selectedAnswers
+      skippedQuestions.value = result.data.skippedQuestions
+      verifiedQuestions.value = result.data.verifiedQuestions
+      score.value = result.data.score
+      isCompleted.value = result.data.isCompleted
+      shuffledQuiz.value = result.data.shuffledQuiz
+      quizSeed.value = result.data.quizSeed
+      timeLeft.value = result.data.timeLeft
+    }
+
     return {
       // State
       currentQuizId,
@@ -424,6 +479,7 @@ export const useQuizSessionStore = defineStore(
       getQuestionResults,
 
       // Actions
+      rehydrate,
       clearTimer,
       startTimer,
       resumeTimer,
@@ -457,6 +513,8 @@ export const useQuizSessionStore = defineStore(
         'quizSeed',
         'timeLeft',
       ],
+      storage: safeStorage,
+      afterHydrate: ({ store }) => (store as unknown as { rehydrate: () => void }).rehydrate(),
     },
   },
 )

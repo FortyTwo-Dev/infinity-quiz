@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { STORAGE_KEYS } from '../constants'
+import { safeStorage } from '../utils/persistence'
 
 /**
  * The reading typeface is carried by one attribute on the document root; the
@@ -38,6 +39,7 @@ export const useAccessibilityStore = defineStore(
     persist: {
       key: STORAGE_KEYS.accessibility,
       pick: ['isDyslexicFontEnabled'],
+      storage: safeStorage,
     },
   },
 )

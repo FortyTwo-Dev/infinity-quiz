@@ -110,6 +110,36 @@ export const QuizSchema = z.object({
 })
 
 // ============================================================================
+// Persisted state schemas
+// ============================================================================
+
+/** A finished attempt, as written to the history and its storage. */
+export const QuizResultSchema = z.object({
+  quizId: z.string().min(1),
+  score: z.number().nonnegative(),
+  totalQuestions: z.number().int().nonnegative(),
+  date: z.string(),
+  passed: z.boolean(),
+})
+
+/** The answer shapes an attempt can hold today. */
+export const AnswerValueSchema = z.union([z.number(), z.boolean(), z.array(z.number()), z.null()])
+
+/** The persisted attempt, validated before a store trusts it. */
+export const SessionSchema = z.object({
+  currentQuizId: z.string().nullable(),
+  currentQuestionIndex: z.number().int().nonnegative(),
+  selectedAnswers: z.record(z.string(), AnswerValueSchema),
+  skippedQuestions: z.record(z.string(), z.literal(true)),
+  verifiedQuestions: z.record(z.string(), z.literal(true)),
+  score: z.number(),
+  isCompleted: z.boolean(),
+  shuffledQuiz: QuizSchema.nullable(),
+  quizSeed: z.string().nullable(),
+  timeLeft: z.number().nullable(),
+})
+
+// ============================================================================
 // Quiz form schema (VeeValidate)
 // ============================================================================
 
