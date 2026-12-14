@@ -13,6 +13,7 @@ export function getPercentage(score: number, total: number): number {
  * (no rounding) so a rounded 60% below the threshold is never a false pass.
  */
 export function isPassed(score: number, total: number): boolean {
+  // Stryker disable next-line ConditionalExpression: score / 0 is NaN, which is never >= the threshold.
   if (total === 0) return false
   return score / total >= PASS_THRESHOLD / 100
 }

@@ -41,6 +41,7 @@ const SingleChoiceQuestionSchema = z
   .superRefine((q, ctx) => {
     if (q.correctAnswerIndex >= q.options.length) {
       ctx.addIssue({
+        // Stryker disable next-line StringLiteral: Zod issue code is internal.
         code: 'custom',
         message: 'correctAnswerIndex must be less than options length',
         path: ['correctAnswerIndex'],
@@ -77,6 +78,7 @@ const MultipleChoiceQuestionSchema = z
   .superRefine((q, ctx) => {
     if (new Set(q.correctAnswerIndices).size !== q.correctAnswerIndices.length) {
       ctx.addIssue({
+        // Stryker disable next-line StringLiteral: Zod issue code is internal.
         code: 'custom',
         message: 'correctAnswerIndices must be unique',
         path: ['correctAnswerIndices'],
@@ -84,6 +86,7 @@ const MultipleChoiceQuestionSchema = z
     }
     if (q.correctAnswerIndices.some((index) => index >= q.options.length)) {
       ctx.addIssue({
+        // Stryker disable next-line StringLiteral: Zod issue code is internal.
         code: 'custom',
         message: 'correctAnswerIndices must be less than options length',
         path: ['correctAnswerIndices'],
@@ -123,6 +126,7 @@ export const QuizSchema = z
     quiz.questions.forEach((question, index) => {
       if (seen.has(question.id)) {
         ctx.addIssue({
+          // Stryker disable next-line StringLiteral: Zod issue code is internal.
           code: 'custom',
           message: 'Question ids must be unique within a quiz',
           path: ['questions', index, 'id'],
@@ -199,6 +203,7 @@ export const FormQuestionSchema = z
 
     if (!q.options || q.options.length < 2) {
       ctx.addIssue({
+        // Stryker disable next-line StringLiteral: Zod issue code is internal.
         code: 'custom',
         message: 'At least 2 options are required',
         path: ['options'],
@@ -208,6 +213,7 @@ export const FormQuestionSchema = z
 
     if (q.options.some((option) => option.trim() === '')) {
       ctx.addIssue({
+        // Stryker disable next-line StringLiteral: Zod issue code is internal.
         code: 'custom',
         message: 'Option cannot be empty',
         path: ['options'],
@@ -219,6 +225,7 @@ export const FormQuestionSchema = z
       const indices = q.correctAnswerIndices ?? []
       if (indices.length === 0) {
         ctx.addIssue({
+          // Stryker disable next-line StringLiteral: Zod issue code is internal.
           code: 'custom',
           message: 'Select at least one correct option',
           path: ['correctAnswerIndices'],
@@ -227,6 +234,7 @@ export const FormQuestionSchema = z
       }
       if (new Set(indices).size !== indices.length) {
         ctx.addIssue({
+          // Stryker disable next-line StringLiteral: Zod issue code is internal.
           code: 'custom',
           message: 'Correct answers must be unique',
           path: ['correctAnswerIndices'],
@@ -235,6 +243,7 @@ export const FormQuestionSchema = z
       }
       if (indices.some((index) => index >= q.options!.length)) {
         ctx.addIssue({
+          // Stryker disable next-line StringLiteral: Zod issue code is internal.
           code: 'custom',
           message: 'Correct answers must be in range',
           path: ['correctAnswerIndices'],
@@ -245,6 +254,7 @@ export const FormQuestionSchema = z
 
     if (q.correctAnswerIndex === undefined || q.correctAnswerIndex >= q.options.length) {
       ctx.addIssue({
+        // Stryker disable next-line StringLiteral: Zod issue code is internal.
         code: 'custom',
         message: 'Select one of the available options',
         path: ['correctAnswerIndex'],

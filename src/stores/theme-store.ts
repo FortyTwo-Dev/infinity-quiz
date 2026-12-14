@@ -6,6 +6,7 @@ import { normalizeGlobalTheme, normalizeQuizTheme } from '../utils/theme'
 import { safeStorage } from '../utils/persistence'
 
 function writeDomTheme(selection: ThemeSelection) {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: tests run in jsdom; the guard only protects non-DOM environments.
   if (typeof document === 'undefined') return
   document.documentElement.dataset.theme = selection.mode
   document.documentElement.dataset.accent = selection.accent

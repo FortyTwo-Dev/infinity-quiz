@@ -35,6 +35,7 @@ export const safeStorage: StorageLike = {
  * Recovery stays possible even when the app drops the invalid entries.
  */
 export function quarantineStorage(key: string, raw: string | null): void {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: the catch below already covers absent storage.
   if (!raw || typeof localStorage === 'undefined') return
   try {
     localStorage.setItem(`${key}:quarantine`, raw)

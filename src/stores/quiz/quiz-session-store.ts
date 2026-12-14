@@ -242,6 +242,7 @@ export const useQuizSessionStore = defineStore(
       // One precedence rule at start and restart: the question timer wins,
       // the global timer is the fallback (docs/quiz-format.md).
       const timeLimit = quiz.questions[0]?.timeLimit ?? quiz.timeLimit
+      // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: zero and negative limits are rejected by the schema.
       if (timeLimit !== undefined && timeLimit > 0) {
         startTimer(timeLimit)
       }

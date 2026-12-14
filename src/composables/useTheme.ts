@@ -4,6 +4,7 @@ import type { ThemeColorName } from '../constants/themes'
 export type { ThemeColorName } from '../constants/themes'
 
 function readCssVar(name: string): string {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: tests run in jsdom; the guard only protects non-DOM environments.
   if (typeof document === 'undefined') return ''
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 }
