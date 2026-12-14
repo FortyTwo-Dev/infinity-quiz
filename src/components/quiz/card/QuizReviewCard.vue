@@ -4,6 +4,7 @@ import { PhCheckCircle, PhXCircle, PhArrowClockwise } from '@phosphor-icons/vue'
 import { ItBadge, ItCard, ItCardBody } from '@/components/itheme'
 import type { WidgetVariant } from '@/components/itheme'
 import type { QuestionResult } from '@/types'
+import { formatCorrectAnswer, formatGivenAnswer } from '../../../utils/answer'
 import { MarkdownContent } from '../content'
 
 interface Props {
@@ -20,12 +21,21 @@ const status = computed<{ variant: WidgetVariant; label: string; icon: unknown }
   return { variant: 'danger', label: 'Incorrect', icon: PhXCircle }
 })
 
+const options = computed(() => {
+  const question = props.questionResult.question
+  return question.type === 'boolean' ? [] : question.options
+})
+
 function isSelected(optionIndex: number): boolean {
-  return props.questionResult.userAnswer === optionIndex
+  const answer = props.questionResult.userAnswer
+  return Array.isArray(answer) ? answer.includes(optionIndex) : answer === optionIndex
 }
 
 function isCorrectOption(optionIndex: number): boolean {
-  return optionIndex === props.questionResult.question.correctAnswerIndex
+  const question = props.questionResult.question
+  if (question.type === 'multiple') return question.correctAnswerIndices.includes(optionIndex)
+  if (question.type === 'boolean') return false
+  return optionIndex === question.correctAnswerIndex
 }
 
 /** A row is in one of four states; the state drives the styling, not a stack
@@ -38,10 +48,11 @@ function optionState(optionIndex: number): string {
   return 'plain'
 }
 
-const correctAnswerText = computed(
-  () =>
-    props.questionResult.question.options[props.questionResult.question.correctAnswerIndex] ?? '',
+const correctAnswerText = computed(() => formatCorrectAnswer(props.questionResult.question))
+const givenAnswerText = computed(() =>
+  formatGivenAnswer(props.questionResult.question, props.questionResult.userAnswer),
 )
+const isBoolean = computed(() => props.questionResult.question.type === 'boolean')
 </script>
 
 <template>
@@ -60,9 +71,9 @@ const correctAnswerText = computed(
         :source="questionResult.question.context"
       />
 
-      <ul class="quiz-review-answer-list">
+      <ul v-if="!isBoolean" class="quiz-review-answer-list">
         <li
-          v-for="(option, index) in questionResult.question.options"
+          v-for="(option, index) in options"
           :key="index"
           class="quiz-review-answer"
           :data-state="optionState(index)"
@@ -74,8 +85,15 @@ const correctAnswerText = computed(
         </li>
       </ul>
 
+      <div v-else class="quiz-review-boolean">
+        <p>
+          Correct answer: <strong>{{ correctAnswerText }}</strong>
+        </p>
+        <p v-if="givenAnswerText">Your answer: {{ givenAnswerText }}</p>
+      </div>
+
       <p
-        v-if="showFeedback && !questionResult.isSkipped && !questionResult.isCorrect"
+        v-if="showFeedback && !isBoolean && !questionResult.isSkipped && !questionResult.isCorrect"
         class="quiz-review-correct"
       >
         <PhCheckCircle :size="16" weight="fill" />

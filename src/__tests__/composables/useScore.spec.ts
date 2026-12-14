@@ -42,5 +42,32 @@ describe('useScore', () => {
       const { formattedScore } = useScore(0, 0)
       expect(formattedScore.value).toBe('0 / 0')
     })
+
+    it('should keep a fractional score as is', () => {
+      const { formattedScore } = useScore(2, 1.5)
+      expect(formattedScore.value).toBe('1.5 / 2')
+    })
+
+    it('should drop the trailing zeros of a whole score', () => {
+      const { formattedScore } = useScore(2, 2)
+      expect(formattedScore.value).toBe('2 / 2')
+    })
+
+    it('should show a third of a question rounded to two decimals', () => {
+      const { formattedScore } = useScore(3, 0.33)
+      expect(formattedScore.value).toBe('0.33 / 3')
+    })
+  })
+
+  describe('fractional percentage', () => {
+    it('should round a fractional score to a whole percentage', () => {
+      const { percentage } = useScore(2, 1.5)
+      expect(percentage.value).toBe(75)
+    })
+
+    it('should keep the pass threshold on the exact ratio', () => {
+      expect(useScore(10, 6).passed.value).toBe(true)
+      expect(useScore(10, 5.9).passed.value).toBe(false)
+    })
   })
 })

@@ -100,13 +100,32 @@ describe('useQuiz delegation', () => {
     expect(subject.currentQuestionOptions.value).toEqual([])
   })
 
+  it('returns no options for a boolean question even when answers are shuffled', () => {
+    seedQuiz({
+      shuffleAnswers: true,
+      questions: [
+        {
+          type: 'boolean',
+          id: 'b1',
+          text: 'Is the sky blue?',
+          correctAnswer: true,
+        },
+      ],
+    })
+    const subject = inScope(() => useQuiz())
+
+    expect(subject.currentQuestionOptions.value).toEqual([])
+  })
+
   it('keeps the original order when shuffling is disabled everywhere', () => {
     const quiz = seedQuiz()
     const subject = inScope(() => useQuiz())
 
     const options = subject.currentQuestionOptions.value
+    const first = quiz.questions[0]
+    const original = first && first.type !== 'boolean' ? first.options : []
 
-    expect(options.map((entry) => entry.option)).toEqual(quiz.questions[0]?.options)
+    expect(options.map((entry) => entry.option)).toEqual(original)
     expect(options.map((entry) => entry.originalIndex)).toEqual([0, 1, 2])
   })
 
@@ -124,7 +143,8 @@ describe('useQuiz delegation', () => {
     const subject = inScope(() => useQuiz())
 
     const options = subject.currentQuestionOptions.value
-    const original = quiz.questions[0]?.options ?? []
+    const first = quiz.questions[0]
+    const original = first && first.type !== 'boolean' ? first.options : []
 
     expect(options).toHaveLength(original.length)
     expect(options.map((entry) => entry.option).sort()).toEqual([...original].sort())
@@ -132,6 +152,56 @@ describe('useQuiz delegation', () => {
       expect(entry.option).toBe(original[entry.originalIndex])
     }
     expect(options.map((entry) => entry.option)).not.toEqual(original)
+  })
+
+  it('returns the options of a multiple question in their original order', () => {
+    seedQuiz({
+      shuffleAnswers: false,
+      questions: [
+        {
+          type: 'multiple',
+          id: 'm1',
+          text: 'Which are prime?',
+          options: ['2', '3', '4'],
+          correctAnswerIndices: [0, 1],
+        },
+      ],
+    })
+    const subject = inScope(() => useQuiz())
+
+    const options = subject.currentQuestionOptions.value
+
+    expect(options).toEqual([
+      { option: '2', originalIndex: 0 },
+      { option: '3', originalIndex: 1 },
+      { option: '4', originalIndex: 2 },
+    ])
+  })
+
+  it('shuffles the options of a multiple question and preserves the mapping', () => {
+    seedQuiz({
+      shuffleAnswers: true,
+      questions: [
+        {
+          type: 'multiple',
+          id: 'm1',
+          text: 'Which are prime?',
+          options: ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'],
+          correctAnswerIndices: [0, 4],
+        },
+      ],
+    })
+    const subject = inScope(() => useQuiz())
+
+    const options = subject.currentQuestionOptions.value
+    const labels = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo']
+
+    expect(options).not.toHaveLength(0)
+    expect(options.map((entry) => entry.option).sort()).toEqual([...labels].sort())
+    for (const entry of options) {
+      expect(entry.option).toBe(labels[entry.originalIndex])
+    }
+    expect(options.map((entry) => entry.option)).not.toEqual(labels)
   })
 
   it('does not reset an attempt already in progress for the same quiz', () => {

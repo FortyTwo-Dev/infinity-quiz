@@ -1166,6 +1166,249 @@ describe('useQuizSessionStore', () => {
     })
   })
 
+  describe('boolean questions', () => {
+    function createBooleanQuiz(): Quiz {
+      return {
+        id: 'boolean-quiz',
+        title: 'Boolean quiz',
+        description: 'A quiz with true or false questions',
+        questions: [
+          { type: 'boolean', id: 'b1', text: 'Is the sky blue?', correctAnswer: true },
+          { type: 'boolean', id: 'b2', text: 'Is the sun cold?', correctAnswer: false },
+        ],
+      }
+    }
+
+    it('selectAnswer should record a boolean answer', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+
+      expect(store.getAnswerForQuestion('b1')).toBe(true)
+    })
+
+    it('calculateScore should count a correct boolean answer and score a wrong one as 0', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+      store.nextQuestion()
+      store.selectAnswer(true)
+
+      store.calculateScore()
+      expect(store.score).toBe(1)
+    })
+
+    it('completeQuiz should count a correct boolean answer', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+      store.nextQuestion()
+      store.selectAnswer(false)
+      store.completeQuiz()
+
+      expect(store.isCompleted).toBe(true)
+      expect(store.score).toBe(2)
+    })
+
+    it('getQuestionResults should expose a boolean answer and its correctness', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+      store.nextQuestion()
+      store.selectAnswer(true)
+
+      const results = store.getQuestionResults
+      expect(results[0]).toMatchObject({ userAnswer: true, isCorrect: true, isSkipped: false })
+      expect(results[1]).toMatchObject({ userAnswer: true, isCorrect: false })
+    })
+  })
+
+  describe('multiple questions', () => {
+    function multipleQuiz(overrides: Partial<Quiz> = {}): Quiz {
+      return {
+        id: 'multiple-quiz',
+        title: 'Multiple quiz',
+        description: 'A quiz with multiple-answer questions',
+        questions: [
+          {
+            type: 'multiple',
+            id: 'm1',
+            text: 'Which are prime?',
+            options: ['2', '3', '4'],
+            correctAnswerIndices: [0, 1],
+          },
+          {
+            type: 'multiple',
+            id: 'm2',
+            text: 'Which are even?',
+            options: ['2', '3', '4'],
+            correctAnswerIndices: [2],
+          },
+        ],
+        ...overrides,
+      }
+    }
+
+    function startMultipleQuiz(overrides: Partial<Quiz> = {}) {
+      useQuizStore().addQuiz(multipleQuiz(overrides))
+      const store = useQuizSessionStore()
+      store.selectQuiz('multiple-quiz')
+      return store
+    }
+
+    it('selectAnswer should record a number array', () => {
+      const store = startMultipleQuiz()
+
+      store.selectAnswer([0, 1])
+
+      expect(store.getAnswerForQuestion('m1')).toEqual([0, 1])
+    })
+
+    it('scores a complete set under the default strict mode', () => {
+      const store = startMultipleQuiz()
+
+      store.selectAnswer([0, 1])
+      store.nextQuestion()
+      store.selectAnswer([2])
+
+      store.calculateScore()
+
+      expect(store.score).toBe(2)
+    })
+
+    it('scores a partial set as 0 under strict scoring', () => {
+      const store = startMultipleQuiz({ multipleScoring: 'strict' })
+
+      store.selectAnswer([0])
+      store.nextQuestion()
+      store.selectAnswer([2])
+
+      store.calculateScore()
+
+      expect(store.score).toBe(1)
+    })
+
+    it('scores an extra selection as 0 under strict scoring', () => {
+      const store = startMultipleQuiz()
+
+      store.selectAnswer([0, 1, 2])
+      store.nextQuestion()
+      store.selectAnswer([2])
+
+      store.calculateScore()
+
+      expect(store.score).toBe(1)
+    })
+
+    it('scores a partial set at its proportion under partial scoring', () => {
+      const store = startMultipleQuiz({ multipleScoring: 'partial' })
+
+      store.selectAnswer([0])
+      store.nextQuestion()
+      store.selectAnswer([2])
+
+      store.calculateScore()
+
+      expect(store.score).toBe(1.5)
+    })
+
+    it('rounds a fractional score to two decimals', () => {
+      const store = startMultipleQuiz({
+        multipleScoring: 'partial',
+        questions: [
+          {
+            type: 'multiple',
+            id: 'm1',
+            text: 'Which are prime?',
+            options: ['2', '3', '4'],
+            correctAnswerIndices: [0, 1, 2],
+          },
+        ],
+      })
+
+      store.selectAnswer([0])
+
+      store.calculateScore()
+
+      expect(store.score).toBe(0.33)
+    })
+
+    it('scores a wrong selection as 0 under partial scoring', () => {
+      const store = startMultipleQuiz({ multipleScoring: 'partial' })
+
+      store.selectAnswer([2])
+      store.nextQuestion()
+      store.selectAnswer([0])
+
+      store.calculateScore()
+
+      expect(store.score).toBe(0)
+    })
+
+    it('scores an unanswered multiple question as 0', () => {
+      const store = startMultipleQuiz({ multipleScoring: 'partial' })
+
+      store.calculateScore()
+
+      expect(store.score).toBe(0)
+    })
+
+    it('never awards credit for a skipped multiple question', () => {
+      const store = startMultipleQuiz({ multipleScoring: 'partial' })
+
+      store.skipQuestion()
+      store.selectAnswer([2])
+
+      expect(store.skippedQuestions['m1']).toBe(true)
+      store.calculateScore()
+      expect(store.score).toBe(1)
+    })
+
+    it('keeps a correct multiple answer at the whole point under partial scoring', () => {
+      const store = startMultipleQuiz({ multipleScoring: 'partial' })
+
+      store.selectAnswer([1, 0])
+      store.nextQuestion()
+      store.selectAnswer([2])
+      store.completeQuiz()
+
+      expect(store.isCompleted).toBe(true)
+      expect(store.score).toBe(2)
+    })
+
+    it('reports a partial multiple answer as not fully correct', () => {
+      const store = startMultipleQuiz({ multipleScoring: 'partial' })
+
+      store.selectAnswer([0])
+
+      const results = store.getQuestionResults
+
+      expect(results[0]).toMatchObject({
+        userAnswer: [0],
+        isCorrect: false,
+        isSkipped: false,
+      })
+    })
+
+    it('reports a complete multiple answer as correct', () => {
+      const store = startMultipleQuiz()
+
+      store.selectAnswer([0, 1])
+
+      const results = store.getQuestionResults
+
+      expect(results[0]).toMatchObject({ userAnswer: [0, 1], isCorrect: true })
+    })
+  })
+
   describe('mutation survivors', () => {
     it('hasTimer should be true once a timer is set', () => {
       const store = useQuizSessionStore()

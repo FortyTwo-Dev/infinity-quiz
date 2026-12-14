@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuizSessionStore, useQuizVerificationStore } from '../stores'
 import { useSeededRandom } from './useSeededRandom'
 import { indexedSeededShuffle } from '../utils/random'
+import type { AnswerValue } from '../types/quiz'
 
 export interface QuestionOption {
   option: string
@@ -41,7 +42,8 @@ export function useQuiz() {
 
   const currentQuestionOptions = computed<QuestionOption[]>(() => {
     const question = currentQuestion.value
-    if (!question) return []
+    // A boolean question has no options to shuffle.
+    if (!question || question.type === 'boolean') return []
 
     const options = [...question.options]
     const quiz = currentQuiz.value
@@ -73,8 +75,8 @@ export function useQuiz() {
     sessionStore.resumeTimer()
   }
 
-  function selectAnswer(answerIndex: number) {
-    sessionStore.selectAnswer(answerIndex)
+  function selectAnswer(answer: AnswerValue) {
+    sessionStore.selectAnswer(answer)
   }
 
   // Completion is owned by the store: QuizView watches `isCompleted` and
@@ -115,7 +117,7 @@ export function useQuiz() {
     router.push({ name: 'quiz-list' })
   }
 
-  function getCurrentAnswer(): number | null {
+  function getCurrentAnswer(): AnswerValue {
     return sessionStore.getAnswerForCurrentQuestion()
   }
 

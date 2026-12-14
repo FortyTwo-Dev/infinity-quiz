@@ -71,6 +71,9 @@ describe('Zod validation utils', () => {
   describe('Schemas', () => {
     it('QuestionSchema should validate correct question', () => {
       const data = QuestionSchema.parse(validQuestion)
+      if (data.type === 'boolean' || data.type === 'multiple') {
+        throw new Error('expected a single-choice question')
+      }
       expect(data.id).toBe('q-1')
       expect(data.text).toBe('What is 2+2?')
       expect(data.options).toEqual(['3', '4', '5'])
@@ -198,6 +201,171 @@ describe('Zod validation utils', () => {
 
       expect(result.success).toBe(true)
       expect(result.data?.questions[0]).not.toHaveProperty('context')
+    })
+
+    it('QuestionSchema should validate a boolean question', () => {
+      const result = QuestionSchema.safeParse({
+        type: 'boolean',
+        id: 'q-b',
+        text: 'Is the sky blue?',
+        correctAnswer: true,
+      })
+
+      expect(result.success).toBe(true)
+      if (!result.success || result.data.type !== 'boolean') {
+        throw new Error('expected a boolean question')
+      }
+      expect(result.data.correctAnswer).toBe(true)
+    })
+
+    it('QuestionSchema should reject a boolean question without a boolean correctAnswer', () => {
+      const withoutAnswer = QuestionSchema.safeParse({
+        type: 'boolean',
+        id: 'q-b',
+        text: 'Is the sky blue?',
+      })
+      const stringAnswer = QuestionSchema.safeParse({
+        type: 'boolean',
+        id: 'q-b',
+        text: 'Is the sky blue?',
+        correctAnswer: 'true',
+      })
+
+      expect(withoutAnswer.success).toBe(false)
+      expect(stringAnswer.success).toBe(false)
+    })
+
+    it('QuizSchema should validate a quiz mixing a single and a boolean question', () => {
+      const result = QuizSchema.safeParse({
+        ...validQuiz,
+        questions: [
+          validQuestion,
+          { type: 'boolean', id: 'q-b', text: 'Is the sky blue?', correctAnswer: false },
+        ],
+      })
+
+      expect(result.success).toBe(true)
+      expect(result.data?.questions).toHaveLength(2)
+    })
+
+    describe('multiple questions', () => {
+      const validMultiple = {
+        type: 'multiple',
+        id: 'q-m',
+        text: 'Which are prime?',
+        options: ['2', '3', '4'],
+        correctAnswerIndices: [0, 1],
+      }
+
+      it('QuestionSchema should validate a multiple question', () => {
+        const result = QuestionSchema.safeParse(validMultiple)
+
+        expect(result.success).toBe(true)
+        if (!result.success || result.data.type !== 'multiple') {
+          throw new Error('expected a multiple question')
+        }
+        expect(result.data.options).toEqual(['2', '3', '4'])
+        expect(result.data.correctAnswerIndices).toEqual([0, 1])
+      })
+
+      it('QuestionSchema should reject a multiple question with no correct index', () => {
+        expect(
+          QuestionSchema.safeParse({ ...validMultiple, correctAnswerIndices: [] }).success,
+        ).toBe(false)
+      })
+
+      it('QuestionSchema should reject duplicated correct indices', () => {
+        expect(
+          QuestionSchema.safeParse({ ...validMultiple, correctAnswerIndices: [1, 1] }).success,
+        ).toBe(false)
+      })
+
+      it('QuestionSchema should reject a correct index past the end', () => {
+        expect(
+          QuestionSchema.safeParse({ ...validMultiple, correctAnswerIndices: [0, 3] }).success,
+        ).toBe(false)
+      })
+
+      it('QuestionSchema should reject a negative correct index', () => {
+        expect(
+          QuestionSchema.safeParse({ ...validMultiple, correctAnswerIndices: [-1] }).success,
+        ).toBe(false)
+      })
+
+      it('QuestionSchema should reject fewer than two options', () => {
+        expect(
+          QuestionSchema.safeParse({
+            ...validMultiple,
+            options: ['2'],
+            correctAnswerIndices: [0],
+          }).success,
+        ).toBe(false)
+      })
+
+      it('QuestionSchema should reject an empty option text', () => {
+        expect(QuestionSchema.safeParse({ ...validMultiple, options: ['2', ''] }).success).toBe(
+          false,
+        )
+      })
+
+      it('QuestionSchema should reject a multiple question without a correct index list', () => {
+        const { correctAnswerIndices: _omitted, ...withoutIndices } = validMultiple
+
+        expect(QuestionSchema.safeParse(withoutIndices).success).toBe(false)
+      })
+
+      it('QuizSchema should validate a quiz mixing a multiple and a boolean question', () => {
+        const result = QuizSchema.safeParse({
+          ...validQuiz,
+          questions: [
+            validMultiple,
+            { type: 'boolean', id: 'q-b', text: 'Is the sky blue?', correctAnswer: true },
+          ],
+        })
+
+        expect(result.success).toBe(true)
+        expect(result.data?.questions).toHaveLength(2)
+      })
+
+      it.each(['strict', 'partial'] as const)(
+        'QuizSchema should accept the %s multiple scoring mode',
+        (mode) => {
+          const result = QuizSchema.safeParse({ ...validQuiz, multipleScoring: mode })
+
+          expect(result.success).toBe(true)
+          expect(result.data?.multipleScoring).toBe(mode)
+        },
+      )
+
+      it('QuizSchema should leave the multiple scoring mode unset when the quiz omits it', () => {
+        const result = QuizSchema.safeParse(validQuiz)
+
+        expect(result.success).toBe(true)
+        expect(result.data).not.toHaveProperty('multipleScoring')
+      })
+
+      it('QuizSchema should reject an unknown multiple scoring mode', () => {
+        expect(QuizSchema.safeParse({ ...validQuiz, multipleScoring: 'all' }).success).toBe(false)
+      })
+
+      it('parseAndValidateQuizJSON should round-trip a multiple quiz', () => {
+        const quiz = {
+          ...validQuiz,
+          multipleScoring: 'partial' as const,
+          questions: [validMultiple],
+        }
+
+        expect(parseAndValidateQuizJSON(JSON.stringify(quiz))).toEqual(quiz)
+      })
+
+      it('parseAndValidateQuizJSON should reject a multiple question with an out-of-range index', () => {
+        const json = JSON.stringify({
+          ...validQuiz,
+          questions: [{ ...validMultiple, correctAnswerIndices: [9] }],
+        })
+
+        expect(parseAndValidateQuizJSON(json)).toBeNull()
+      })
     })
   })
 
@@ -404,6 +572,98 @@ describe('Zod validation utils', () => {
 
       expect(result.success).toBe(false)
     })
+
+    it('should accept a boolean question without options or a correct answer index', () => {
+      const result = FormQuestionSchema.safeParse({ type: 'boolean', text: 'Q?' })
+
+      expect(result.success).toBe(true)
+    })
+
+    it('should accept a boolean question while ignoring the single-choice options', () => {
+      const result = FormQuestionSchema.safeParse({
+        type: 'boolean',
+        text: 'Q?',
+        correctAnswer: false,
+        options: ['', ''],
+        correctAnswerIndex: 0,
+      })
+
+      expect(result.success).toBe(true)
+    })
+
+    it('should reject a single-choice question without options', () => {
+      const result = FormQuestionSchema.safeParse({ text: 'Q?' })
+
+      expect(result.success).toBe(false)
+    })
+
+    it('should reject a single-choice question without a correct answer index', () => {
+      const result = FormQuestionSchema.safeParse({ text: 'Q?', options: ['A', 'B'] })
+
+      expect(result.success).toBe(false)
+    })
+
+    describe('multiple questions', () => {
+      const validMultiple = {
+        type: 'multiple',
+        text: 'Which are prime?',
+        options: ['2', '3', '4'],
+        correctAnswerIndices: [0, 1],
+      }
+
+      it('should accept a valid multiple question', () => {
+        expect(FormQuestionSchema.safeParse(validMultiple).success).toBe(true)
+      })
+
+      it('should reject a multiple question with fewer than two options', () => {
+        const result = FormQuestionSchema.safeParse({
+          ...validMultiple,
+          options: ['2'],
+          correctAnswerIndices: [0],
+        })
+
+        expect(result.success).toBe(false)
+      })
+
+      it('should reject a multiple question with an empty option', () => {
+        expect(FormQuestionSchema.safeParse({ ...validMultiple, options: ['2', ''] }).success).toBe(
+          false,
+        )
+      })
+
+      it('should reject a multiple question without a correct index', () => {
+        expect(
+          FormQuestionSchema.safeParse({ ...validMultiple, correctAnswerIndices: [] }).success,
+        ).toBe(false)
+      })
+
+      it('should reject a multiple question without a correct index list', () => {
+        const { correctAnswerIndices: _omitted, ...withoutIndices } = validMultiple
+
+        expect(FormQuestionSchema.safeParse(withoutIndices).success).toBe(false)
+      })
+
+      it('should reject duplicated correct indices', () => {
+        expect(
+          FormQuestionSchema.safeParse({ ...validMultiple, correctAnswerIndices: [1, 1] }).success,
+        ).toBe(false)
+      })
+
+      it('should reject a correct index out of range', () => {
+        expect(
+          FormQuestionSchema.safeParse({ ...validMultiple, correctAnswerIndices: [0, 3] }).success,
+        ).toBe(false)
+      })
+
+      it('should keep the single-choice default fields on a multiple question', () => {
+        const result = FormQuestionSchema.safeParse({
+          ...validMultiple,
+          correctAnswerIndex: 0,
+        })
+
+        expect(result.success).toBe(true)
+      })
+    })
   })
 
   describe('QuizFormSchema', () => {
@@ -420,6 +680,63 @@ describe('Zod validation utils', () => {
 
     it('should accept a valid form', () => {
       expect(QuizFormSchema.safeParse(validForm).success).toBe(true)
+    })
+
+    it('should accept a valid form whose question is a boolean', () => {
+      const result = QuizFormSchema.safeParse({
+        ...validForm,
+        questions: [{ type: 'boolean', text: 'Is the sky blue?' }],
+      })
+
+      expect(result.success).toBe(true)
+    })
+
+    it('should accept a valid form whose question is a multiple', () => {
+      const result = QuizFormSchema.safeParse({
+        ...validForm,
+        questions: [
+          {
+            type: 'multiple',
+            text: 'Which are prime?',
+            options: ['2', '3', '4'],
+            correctAnswerIndices: [0, 1],
+          },
+        ],
+      })
+
+      expect(result.success).toBe(true)
+    })
+
+    it.each(['strict', 'partial'] as const)(
+      'should accept and round-trip the %s multiple scoring mode',
+      (mode) => {
+        const result = QuizFormSchema.safeParse({ ...validForm, multipleScoring: mode })
+
+        expect(result.success).toBe(true)
+        expect(result.data?.multipleScoring).toBe(mode)
+      },
+    )
+
+    it('should reject an unknown multiple scoring mode', () => {
+      expect(QuizFormSchema.safeParse({ ...validForm, multipleScoring: 'half' }).success).toBe(
+        false,
+      )
+    })
+
+    it('should reject a multiple question without a correct index', () => {
+      const result = QuizFormSchema.safeParse({
+        ...validForm,
+        questions: [
+          {
+            type: 'multiple',
+            text: 'Q?',
+            options: ['A', 'B'],
+            correctAnswerIndices: [],
+          },
+        ],
+      })
+
+      expect(result.success).toBe(false)
     })
 
     function messagesFor(values: unknown): string[] {

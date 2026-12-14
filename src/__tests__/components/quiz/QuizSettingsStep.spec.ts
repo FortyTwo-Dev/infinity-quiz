@@ -11,6 +11,7 @@ const initialValues = {
   shuffleAnswers: false,
   enableReviewMode: false,
   feedbackEnabled: false,
+  multipleScoring: 'strict',
 }
 
 function mountStep(overrides: Record<string, unknown> = {}) {
@@ -79,5 +80,44 @@ describe('QuizSettingsStep', () => {
     const checkbox = control(wrapper, 'Shuffle questions')
     expect(checkbox).toBeDefined()
     expect((checkbox!.element as HTMLInputElement).checked).toBe(true)
+  })
+
+  describe('multiple-answer scoring', () => {
+    it('offers a scoring select with the two modes', () => {
+      const { wrapper } = mountStep()
+
+      const select = control(wrapper, 'Multiple-answer scoring')
+      expect(select).toBeDefined()
+      expect(select!.element.tagName).toBe('SELECT')
+      expect(select!.findAll('option').map((option) => option.text())).toEqual([
+        'All or nothing',
+        'Partial credit',
+      ])
+    })
+
+    it('stores Partial credit as the partial mode', async () => {
+      const step = mountStep()
+
+      await control(step.wrapper, 'Multiple-answer scoring')!.setValue('partial')
+      await nextTick()
+
+      expect(step.form.values.multipleScoring).toBe('partial')
+    })
+
+    it('stores All or nothing as the strict mode', async () => {
+      const step = mountStep({ multipleScoring: 'partial' })
+
+      await control(step.wrapper, 'Multiple-answer scoring')!.setValue('strict')
+      await nextTick()
+
+      expect(step.form.values.multipleScoring).toBe('strict')
+    })
+
+    it('reflects the mode already in the initial values', () => {
+      const { wrapper } = mountStep({ multipleScoring: 'partial' })
+
+      const select = control(wrapper, 'Multiple-answer scoring')
+      expect((select!.element as HTMLSelectElement).value).toBe('partial')
+    })
   })
 })

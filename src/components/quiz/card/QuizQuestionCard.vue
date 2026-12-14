@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { ItCard, ItCardBody, ItCardTitle } from '@/components/itheme'
-import type { Question } from '@/types'
-import type { QuestionOption } from '@/composables/useQuiz'
+import type { AnswerValue, Question } from '@/types'
+import type { QuestionOption } from '@/composables'
+import { hasAnswer } from '../../../utils/answer'
 import { MarkdownContent } from '../content'
+import QuizAnswerBoolean from './QuizAnswerBoolean.vue'
+import QuizAnswerMultiple from './QuizAnswerMultiple.vue'
+import QuizAnswerSingle from './QuizAnswerSingle.vue'
 import QuizQuestionActions from './QuizQuestionActions.vue'
 
 interface Props {
   question: Question
   questionOptions: QuestionOption[]
-  selectedAnswer: number | null
+  selectedAnswer: AnswerValue
   isAnswerVerified: boolean
   isCurrentQuestionVerified: boolean
   hasPreviousQuestion: boolean
@@ -19,26 +23,16 @@ interface Props {
   hasTimeLimit: boolean
 }
 
-const props = defineProps<Props>()
+defineProps<Props>()
 
 const emit = defineEmits<{
-  select: [answerIndex: number]
+  select: [answer: AnswerValue]
   previous: []
   skip: []
   verify: []
   continue: []
   submit: []
 }>()
-
-/** The state of an option is a single value, so the template stays declarative. */
-function optionState(originalIndex: number): string {
-  if (!props.isAnswerVerified) {
-    return props.selectedAnswer === originalIndex ? 'selected' : 'plain'
-  }
-  if (originalIndex === props.question.correctAnswerIndex) return 'correct'
-  if (props.selectedAnswer === originalIndex) return 'wrong'
-  return 'plain'
-}
 </script>
 
 <template>
@@ -55,29 +49,32 @@ function optionState(originalIndex: number): string {
         :source="question.context"
       />
 
-      <fieldset class="quiz-answer-grid">
-        <legend class="it-sr-only">Answers</legend>
-        <label
-          v-for="item in questionOptions"
-          :key="item.originalIndex"
-          class="quiz-answer"
-          :data-state="optionState(item.originalIndex)"
-        >
-          <input
-            type="radio"
-            class="it-radio-primary"
-            :name="question.id"
-            :value="item.originalIndex"
-            :checked="selectedAnswer === item.originalIndex"
-            :disabled="
-              isCurrentQuestionVerified ||
-              (isAnswerVerified && item.originalIndex !== question.correctAnswerIndex)
-            "
-            @change="!isCurrentQuestionVerified ? emit('select', item.originalIndex) : null"
-          />
-          <span>{{ item.option }}</span>
-        </label>
-      </fieldset>
+      <QuizAnswerBoolean
+        v-if="question.type === 'boolean'"
+        :question="question"
+        :selected-answer="selectedAnswer"
+        :is-answer-verified="isAnswerVerified"
+        :is-current-question-verified="isCurrentQuestionVerified"
+        @select="emit('select', $event)"
+      />
+      <QuizAnswerMultiple
+        v-else-if="question.type === 'multiple'"
+        :question="question"
+        :question-options="questionOptions"
+        :selected-answer="selectedAnswer"
+        :is-answer-verified="isAnswerVerified"
+        :is-current-question-verified="isCurrentQuestionVerified"
+        @select="emit('select', $event)"
+      />
+      <QuizAnswerSingle
+        v-else
+        :question="question"
+        :question-options="questionOptions"
+        :selected-answer="selectedAnswer"
+        :is-answer-verified="isAnswerVerified"
+        :is-current-question-verified="isCurrentQuestionVerified"
+        @select="emit('select', $event)"
+      />
 
       <QuizQuestionActions
         :has-previous-question="hasPreviousQuestion"
@@ -86,7 +83,7 @@ function optionState(originalIndex: number): string {
         :remaining-skips="remainingSkips"
         :has-feedback-enabled="hasFeedbackEnabled"
         :is-current-question-verified="isCurrentQuestionVerified"
-        :selected-answer="selectedAnswer"
+        :has-answer="hasAnswer(question, selectedAnswer)"
         :has-time-limit="hasTimeLimit"
         @previous="emit('previous')"
         @skip="emit('skip')"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Field } from 'vee-validate'
 import { ItCard, ItCardBody, ItCardTitle } from '@/components/itheme'
-import { ItCheckbox, ItField, ItInput } from '@infinitylib/infinity-theme-vue'
+import { ItCheckbox, ItField, ItInput, ItOption, ItSelect } from '@infinitylib/infinity-theme-vue'
 
 const checkboxes = [
   { name: 'shuffleQuestions', label: 'Shuffle questions' },
@@ -46,6 +46,19 @@ const checkboxes = [
               @update:model-value="field.onChange"
               @blur="field.onBlur"
             />
+          </ItField>
+        </Field>
+
+        <Field v-slot="{ field }" name="multipleScoring">
+          <ItField label="Multiple-answer scoring" html-for="quiz-multiple-scoring">
+            <ItSelect
+              id="quiz-multiple-scoring"
+              :model-value="field.value ?? 'strict'"
+              @update:model-value="field.onChange"
+            >
+              <ItOption value="strict" text="All or nothing" />
+              <ItOption value="partial" text="Partial credit" />
+            </ItSelect>
           </ItField>
         </Field>
       </div>

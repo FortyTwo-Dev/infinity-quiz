@@ -10,7 +10,7 @@ type ActionsProps = {
   remainingSkips: number | null
   hasFeedbackEnabled: boolean
   isCurrentQuestionVerified: boolean
-  selectedAnswer: number | null
+  hasAnswer: boolean
   hasTimeLimit: boolean
 }
 
@@ -21,7 +21,7 @@ const baseProps: ActionsProps = {
   remainingSkips: null,
   hasFeedbackEnabled: false,
   isCurrentQuestionVerified: false,
-  selectedAnswer: 1,
+  hasAnswer: true,
   hasTimeLimit: false,
 }
 
@@ -107,7 +107,7 @@ describe('QuizQuestionActions', () => {
     it('reads Check with feedback on, an answer selected and the question not verified', () => {
       const wrapper = mountActions({
         hasFeedbackEnabled: true,
-        selectedAnswer: 1,
+        hasAnswer: true,
         isCurrentQuestionVerified: false,
       })
 
@@ -115,7 +115,7 @@ describe('QuizQuestionActions', () => {
     })
 
     it('emits verify when Check is pressed', async () => {
-      const wrapper = mountActions({ hasFeedbackEnabled: true, selectedAnswer: 1 })
+      const wrapper = mountActions({ hasFeedbackEnabled: true, hasAnswer: true })
 
       await buttonNamed(wrapper, 'Check').trigger('click')
 
@@ -123,7 +123,7 @@ describe('QuizQuestionActions', () => {
     })
 
     it('does not read Check without feedback', () => {
-      const wrapper = mountActions({ hasFeedbackEnabled: false, selectedAnswer: 1 })
+      const wrapper = mountActions({ hasFeedbackEnabled: false, hasAnswer: true })
 
       expect(labels(wrapper)).not.toContain('Check')
       expect(buttonNamed(wrapper, 'Next')).toBeDefined()
@@ -132,7 +132,7 @@ describe('QuizQuestionActions', () => {
     it('does not read Check without a selected answer', () => {
       const wrapper = mountActions({
         hasFeedbackEnabled: true,
-        selectedAnswer: null,
+        hasAnswer: false,
       })
 
       expect(labels(wrapper)).not.toContain('Check')
@@ -142,7 +142,7 @@ describe('QuizQuestionActions', () => {
     it('does not read Check once the question is verified', () => {
       const wrapper = mountActions({
         hasFeedbackEnabled: true,
-        selectedAnswer: 1,
+        hasAnswer: true,
         isCurrentQuestionVerified: true,
       })
 
@@ -153,7 +153,7 @@ describe('QuizQuestionActions', () => {
     it('emits continue from the primary action after verification with feedback on', async () => {
       const wrapper = mountActions({
         hasFeedbackEnabled: true,
-        selectedAnswer: 1,
+        hasAnswer: true,
         isCurrentQuestionVerified: true,
       })
 
@@ -174,7 +174,7 @@ describe('QuizQuestionActions', () => {
       const wrapper = mountActions({
         hasFeedbackEnabled: true,
         hasNextQuestion: false,
-        selectedAnswer: 1,
+        hasAnswer: true,
         isCurrentQuestionVerified: true,
       })
 
@@ -190,7 +190,7 @@ describe('QuizQuestionActions', () => {
       const wrapper = mountActions({
         hasNextQuestion,
         hasFeedbackEnabled: false,
-        selectedAnswer: 1,
+        hasAnswer: true,
       })
 
       expect(buttonNamed(wrapper, label)).toBeDefined()
@@ -205,7 +205,7 @@ describe('QuizQuestionActions', () => {
         const wrapper = mountActions({
           hasNextQuestion,
           hasFeedbackEnabled: false,
-          selectedAnswer: 1,
+          hasAnswer: true,
         })
 
         await buttonNamed(wrapper, label).trigger('click')
@@ -215,13 +215,13 @@ describe('QuizQuestionActions', () => {
     )
 
     it('is disabled while nothing is selected and the question is not verified', () => {
-      const wrapper = mountActions({ selectedAnswer: null, isCurrentQuestionVerified: false })
+      const wrapper = mountActions({ hasAnswer: false, isCurrentQuestionVerified: false })
 
       expect(buttonNamed(wrapper, 'Next').attributes('disabled')).toBeDefined()
     })
 
     it('is enabled with a selected answer', () => {
-      const wrapper = mountActions({ selectedAnswer: 0 })
+      const wrapper = mountActions({ hasAnswer: true })
 
       expect(buttonNamed(wrapper, 'Next').attributes('disabled')).toBeUndefined()
     })
@@ -229,7 +229,7 @@ describe('QuizQuestionActions', () => {
     it('is enabled once verified even without a selection', () => {
       const wrapper = mountActions({
         hasFeedbackEnabled: true,
-        selectedAnswer: null,
+        hasAnswer: false,
         isCurrentQuestionVerified: true,
       })
 

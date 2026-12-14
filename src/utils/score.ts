@@ -16,3 +16,8 @@ export function isPassed(score: number, total: number): boolean {
   if (total === 0) return false
   return score / total >= PASS_THRESHOLD / 100
 }
+
+/** A score for display: at most two decimals, without trailing zeros. */
+export function formatScore(score: number): string {
+  return Number.parseFloat(score.toFixed(2)).toString()
+}

@@ -1,10 +1,12 @@
-import type { Question, Quiz, QuizResult } from '../../types'
+import type { Quiz, QuizResult, SingleChoiceQuestion } from '../../types'
 
 /**
- * Build a valid question with neutral defaults. A test overrides only the
- * values its behaviour depends on; the rest stays out of the way.
+ * Build a valid single-choice question with neutral defaults. A test overrides
+ * only the values its behaviour depends on; the rest stays out of the way.
  */
-export function questionBuilder(overrides: Partial<Question> = {}): Question {
+export function questionBuilder(
+  overrides: Partial<SingleChoiceQuestion> = {},
+): SingleChoiceQuestion {
   return {
     id: 'question-1',
     text: 'Question?',

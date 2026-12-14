@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ItBadge, ItCard, ItCardBody, ItProgress } from '@/components/itheme'
+import { formatScore } from '../../../utils/score'
 
 interface Props {
   score: number
@@ -15,7 +16,8 @@ const props = defineProps<Props>()
   <ItCard border class="quiz-score-card">
     <ItCardBody size="lg">
       <p class="quiz-score-value" :class="passed ? 'quiz-score-passed' : 'quiz-score-failed'">
-        {{ score }}<span class="quiz-score-total">/{{ totalQuestions }}</span>
+        {{ formatScore(score)
+        }}<span class="quiz-score-total">/{{ formatScore(totalQuestions) }}</span>
       </p>
 
       <ItProgress

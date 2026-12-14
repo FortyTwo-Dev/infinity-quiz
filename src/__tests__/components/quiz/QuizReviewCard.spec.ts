@@ -3,7 +3,8 @@ import { mount } from '@vue/test-utils'
 import QuizReviewCard from '../../../components/quiz/card/QuizReviewCard.vue'
 import { ItBadge } from '@/components/itheme'
 
-type Question = {
+type SingleQuestion = {
+  type?: 'single'
   id: string
   text: string
   options: string[]
@@ -11,9 +12,28 @@ type Question = {
   context?: string
 }
 
+type BooleanQuestion = {
+  type: 'boolean'
+  id: string
+  text: string
+  correctAnswer: boolean
+  context?: string
+}
+
+type MultipleQuestion = {
+  type: 'multiple'
+  id: string
+  text: string
+  options: string[]
+  correctAnswerIndices: number[]
+  context?: string
+}
+
+type Question = SingleQuestion | BooleanQuestion | MultipleQuestion
+
 type QuestionResult = {
   question: Question
-  userAnswer: number | null
+  userAnswer: number | number[] | boolean | null
   isCorrect: boolean
   isSkipped: boolean
 }
@@ -187,5 +207,140 @@ describe('QuizReviewCard', () => {
     const wrapper = mountCard()
 
     expect(wrapper.find('.quiz-prose').exists()).toBe(false)
+  })
+
+  describe('boolean question', () => {
+    const booleanQuestion: BooleanQuestion = {
+      type: 'boolean',
+      id: 'question-b',
+      text: 'Is the sky blue?',
+      correctAnswer: true,
+    }
+
+    it('shows the correct answer and the given answer for a wrong boolean', () => {
+      const wrapper = mountCard({
+        question: booleanQuestion,
+        userAnswer: false,
+        isCorrect: false,
+        isSkipped: false,
+      })
+
+      const answers = wrapper.find('.quiz-review-boolean').findAll('p')
+      expect(answers.map((paragraph) => paragraph.text())).toEqual([
+        'Correct answer: True',
+        'Your answer: False',
+      ])
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Incorrect')
+      expect(wrapper.findComponent(ItBadge).props('variant')).toBe('danger')
+      expect(wrapper.attributes('data-state')).toBe('danger')
+      expect(optionRows(wrapper)).toHaveLength(0)
+    })
+
+    it('shows a correct boolean answer with its badge', () => {
+      const wrapper = mountCard({
+        question: { ...booleanQuestion, correctAnswer: false },
+        userAnswer: false,
+        isCorrect: true,
+        isSkipped: false,
+      })
+
+      const answers = wrapper.find('.quiz-review-boolean').findAll('p')
+      expect(answers.map((paragraph) => paragraph.text())).toEqual([
+        'Correct answer: False',
+        'Your answer: False',
+      ])
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Correct')
+      expect(wrapper.findComponent(ItBadge).props('variant')).toBe('success')
+    })
+
+    it('shows only the correct answer for a skipped boolean', () => {
+      const wrapper = mountCard({
+        question: booleanQuestion,
+        userAnswer: null,
+        isCorrect: false,
+        isSkipped: true,
+      })
+
+      const answers = wrapper.find('.quiz-review-boolean').findAll('p')
+      expect(answers.map((paragraph) => paragraph.text())).toEqual(['Correct answer: True'])
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Skipped')
+      expect(wrapper.findComponent(ItBadge).props('variant')).toBe('warning')
+    })
+  })
+
+  describe('multiple question', () => {
+    const multipleQuestion: MultipleQuestion = {
+      type: 'multiple',
+      id: 'question-m',
+      text: 'Which are prime?',
+      options: ['2', '3', '4'],
+      correctAnswerIndices: [0, 1],
+    }
+
+    it('lists every option and marks the correct set and the selected wrong option', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        userAnswer: [0, 2],
+        isCorrect: false,
+        isSkipped: false,
+      })
+
+      const rows = optionRows(wrapper)
+      expect(rows).toHaveLength(3)
+      expect(optionStates(wrapper)).toEqual(['correct', 'correct', 'wrong'])
+      expect(rows[0]?.text()).toMatch(/^A\s*2$/)
+      expect(rows[1]?.text()).toMatch(/^B\s*3$/)
+      expect(rows[2]?.text()).toMatch(/^C\s*4$/)
+    })
+
+    it('shows the correct options joined by a comma when the answer is wrong', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        userAnswer: [2],
+        isCorrect: false,
+        isSkipped: false,
+      })
+
+      expect(feedback(wrapper)?.text()).toBe('The correct answer was 2, 3')
+    })
+
+    it('marks a complete selection as all correct and shows no correction', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        userAnswer: [1, 0],
+        isCorrect: true,
+        isSkipped: false,
+      })
+
+      expect(optionStates(wrapper)).toEqual(['correct', 'correct', 'plain'])
+      expect(feedback(wrapper)).toBeUndefined()
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Correct')
+      expect(wrapper.findComponent(ItBadge).props('variant')).toBe('success')
+    })
+
+    it('lists the options of a skipped multiple question with only the correct set marked', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        userAnswer: null,
+        isCorrect: false,
+        isSkipped: true,
+      })
+
+      expect(optionStates(wrapper)).toEqual(['correct', 'correct', 'plain'])
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Skipped')
+      expect(feedback(wrapper)).toBeUndefined()
+    })
+
+    it('shows the correct options even when the selection is empty', () => {
+      const wrapper = mountCard({
+        question: multipleQuestion,
+        userAnswer: [],
+        isCorrect: false,
+        isSkipped: false,
+      })
+
+      expect(optionStates(wrapper)).toEqual(['correct', 'correct', 'plain'])
+      expect(feedback(wrapper)?.text()).toBe('The correct answer was 2, 3')
+    })
   })
 })

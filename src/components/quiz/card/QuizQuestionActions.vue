@@ -10,7 +10,7 @@ interface Props {
   remainingSkips: number | null
   hasFeedbackEnabled: boolean
   isCurrentQuestionVerified: boolean
-  selectedAnswer: number | null
+  hasAnswer: boolean
   hasTimeLimit: boolean
 }
 
@@ -25,15 +25,15 @@ const emit = defineEmits<{
 }>()
 
 const primaryLabel = computed(() => {
-  if (props.hasFeedbackEnabled && !props.isCurrentQuestionVerified && props.selectedAnswer !== null)
+  if (props.hasFeedbackEnabled && !props.isCurrentQuestionVerified && props.hasAnswer)
     return 'Check'
   return props.hasNextQuestion ? 'Next' : 'Finish'
 })
 
 const primaryDisabled = computed(() =>
   props.hasFeedbackEnabled
-    ? props.selectedAnswer === null && !props.isCurrentQuestionVerified
-    : props.selectedAnswer === null,
+    ? !props.hasAnswer && !props.isCurrentQuestionVerified
+    : !props.hasAnswer,
 )
 
 function handlePrimary() {

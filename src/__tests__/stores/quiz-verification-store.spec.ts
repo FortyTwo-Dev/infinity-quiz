@@ -29,6 +29,144 @@ describe('useQuizVerificationStore', () => {
     setupTestPinia()
   })
 
+  describe('boolean answers', () => {
+    function verifyBoolean(
+      answer: boolean,
+      options: { correctAnswer?: boolean; feedbackEnabled?: boolean } = {},
+    ) {
+      const sessionStore = useQuizSessionStore()
+      const verificationStore = useQuizVerificationStore()
+
+      sessionStore.$patch({
+        currentQuizId: 'test-quiz',
+        currentQuestionIndex: 0,
+        selectedAnswers: { b1: answer },
+        verifiedQuestions: {},
+        shuffledQuiz: {
+          ...createTestQuiz([
+            {
+              type: 'boolean',
+              id: 'b1',
+              text: 'Is the sky blue?',
+              correctAnswer: options.correctAnswer ?? true,
+            },
+          ]),
+          feedbackEnabled: options.feedbackEnabled ?? false,
+        },
+      })
+
+      const result = verificationStore.verifyAnswer()
+      return { result, verificationStore, sessionStore }
+    }
+
+    it('should mark a correct boolean answer verified and correct', () => {
+      const { result, verificationStore, sessionStore } = verifyBoolean(true)
+
+      expect(result).toBe(true)
+      expect(verificationStore.isAnswerVerified).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(true)
+      expect(sessionStore.verifiedQuestions['b1']).toBe(true)
+    })
+
+    it('should report an incorrect boolean answer as verified and wrong', () => {
+      const { result, verificationStore } = verifyBoolean(false)
+
+      expect(result).toBe(false)
+      expect(verificationStore.isAnswerVerified).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(false)
+    })
+
+    it('should show feedback for a verified boolean answer when feedback is enabled', () => {
+      const { verificationStore } = verifyBoolean(false, { feedbackEnabled: true })
+
+      expect(verificationStore.shouldShowFeedback).toBe(true)
+    })
+
+    it('should hide feedback for a verified boolean answer when feedback is disabled', () => {
+      const { verificationStore } = verifyBoolean(false, { feedbackEnabled: false })
+
+      expect(verificationStore.shouldShowFeedback).toBe(false)
+    })
+  })
+
+  describe('multiple answers', () => {
+    function verifyMultiple(
+      answer: number[],
+      options: { correctAnswerIndices?: number[]; scoring?: 'strict' | 'partial' } = {},
+    ) {
+      const sessionStore = useQuizSessionStore()
+      const verificationStore = useQuizVerificationStore()
+
+      sessionStore.$patch({
+        currentQuizId: 'test-quiz',
+        currentQuestionIndex: 0,
+        selectedAnswers: { m1: answer },
+        verifiedQuestions: {},
+        shuffledQuiz: {
+          ...createTestQuiz([
+            {
+              type: 'multiple',
+              id: 'm1',
+              text: 'Which are prime?',
+              options: ['2', '3', '4'],
+              correctAnswerIndices: options.correctAnswerIndices ?? [0, 1],
+            },
+          ]),
+          multipleScoring: options.scoring ?? 'strict',
+        },
+      })
+
+      const result = verificationStore.verifyAnswer()
+      return { result, verificationStore, sessionStore }
+    }
+
+    it('should mark the complete set verified and correct', () => {
+      const { result, verificationStore, sessionStore } = verifyMultiple([0, 1])
+
+      expect(result).toBe(true)
+      expect(verificationStore.isAnswerVerified).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(true)
+      expect(sessionStore.verifiedQuestions['m1']).toBe(true)
+    })
+
+    it('should accept the complete set in any order', () => {
+      const { result, verificationStore } = verifyMultiple([1, 0])
+
+      expect(result).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(true)
+    })
+
+    it('should report a partial set as verified but not fully correct', () => {
+      const { result, verificationStore } = verifyMultiple([0], { scoring: 'partial' })
+
+      expect(result).toBe(false)
+      expect(verificationStore.isAnswerVerified).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(false)
+    })
+
+    it('should report a partial set as wrong under strict scoring', () => {
+      const { result, verificationStore } = verifyMultiple([0], { scoring: 'strict' })
+
+      expect(result).toBe(false)
+      expect(verificationStore.isAnswerVerified).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(false)
+    })
+
+    it('should report an extra selection as wrong', () => {
+      const { result, verificationStore } = verifyMultiple([0, 1, 2])
+
+      expect(result).toBe(false)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(false)
+    })
+
+    it('should not verify an empty selection', () => {
+      const { result, verificationStore } = verifyMultiple([])
+
+      expect(result).toBe(false)
+      expect(verificationStore.isAnswerVerified).toBe(false)
+    })
+  })
+
   describe('derived state', () => {
     it('should report no current question as not verified', () => {
       const store = useQuizVerificationStore()
