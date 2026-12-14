@@ -326,6 +326,10 @@ export const useQuizSessionStore = defineStore(
     }
 
     const completeQuiz = () => {
+      // Completion is reachable from finish, skip, verification and timer
+      // expiry: recording twice would inflate every statistic.
+      if (isCompleted.value) return
+
       clearTimer()
       calculateScore()
       isCompleted.value = true
