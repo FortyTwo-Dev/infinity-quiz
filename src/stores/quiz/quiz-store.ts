@@ -69,13 +69,26 @@ export const useQuizStore = defineStore(
         ...originalQuiz,
         id: `${originalQuiz.id}-copy-${uuidv4()}`,
         title: `${originalQuiz.title} (Copy)`,
+        // A copy must not share nested arrays with its original.
+        tags: originalQuiz.tags ? [...originalQuiz.tags] : undefined,
       }
 
-      // Deep copy questions with new IDs
-      duplicatedQuiz.questions = originalQuiz.questions.map((q) => ({
-        ...q,
-        id: `${q.id}-copy-${uuidv4()}`,
-      }))
+      // Deep copy questions with new IDs and independent arrays.
+      duplicatedQuiz.questions = originalQuiz.questions.map((question) => {
+        const questionId = `${question.id}-copy-${uuidv4()}`
+        if (question.type === 'multiple') {
+          return {
+            ...question,
+            id: questionId,
+            options: [...question.options],
+            correctAnswerIndices: [...question.correctAnswerIndices],
+          }
+        }
+        if (question.type === 'boolean') {
+          return { ...question, id: questionId }
+        }
+        return { ...question, id: questionId, options: [...question.options] }
+      })
 
       quizzes.value.push(duplicatedQuiz)
       return duplicatedQuiz
