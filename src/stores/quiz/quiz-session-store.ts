@@ -82,13 +82,14 @@ export const useQuizSessionStore = defineStore(
 
     const canSkip = computed(() => {
       const quiz = currentQuiz.value
-      if (!quiz?.maxSkips) return true
+      // Absent means unlimited; 0 is a real limit that forbids skipping.
+      if (quiz?.maxSkips === undefined) return true
       return skippedCount.value < quiz.maxSkips
     })
 
     const remainingSkips = computed(() => {
       const quiz = currentQuiz.value
-      if (!quiz?.maxSkips) return null
+      if (quiz?.maxSkips === undefined) return null
       return quiz.maxSkips - skippedCount.value
     })
 

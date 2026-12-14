@@ -1667,4 +1667,78 @@ describe('useQuizSessionStore', () => {
       })
     })
   })
+
+  describe('skip limits', () => {
+    function quizWithSkips(maxSkips?: number): Quiz {
+      return {
+        id: 'skip-quiz',
+        title: 'Skip quiz',
+        description: 'A quiz used to pin skip limits',
+        ...(maxSkips === undefined ? {} : { maxSkips }),
+        questions: Array.from({ length: 4 }, (_, index) => ({
+          id: `q${index + 1}`,
+          text: `Q${index + 1}`,
+          options: ['A', 'B'],
+          correctAnswerIndex: 0,
+        })),
+      }
+    }
+
+    it('treats an absent maxSkips as unlimited', () => {
+      useQuizStore().addQuiz(quizWithSkips())
+      const store = useQuizSessionStore()
+      store.selectQuiz('skip-quiz')
+
+      expect(store.canSkip).toBe(true)
+      expect(store.remainingSkips).toBeNull()
+    })
+
+    it('treats maxSkips 0 as no skip allowed', () => {
+      useQuizStore().addQuiz(quizWithSkips(0))
+      const store = useQuizSessionStore()
+      store.selectQuiz('skip-quiz')
+
+      expect(store.canSkip).toBe(false)
+      expect(store.remainingSkips).toBe(0)
+      expect(store.skipQuestion()).toBe(false)
+      expect(store.skippedQuestions).toEqual({})
+      expect(store.currentQuestionIndex).toBe(0)
+    })
+
+    it('allows exactly maxSkips 2 questions to be skipped', () => {
+      useQuizStore().addQuiz(quizWithSkips(2))
+      const store = useQuizSessionStore()
+      store.selectQuiz('skip-quiz')
+
+      expect(store.canSkip).toBe(true)
+      expect(store.remainingSkips).toBe(2)
+
+      store.skipQuestion()
+      expect(store.skippedCount).toBe(1)
+      expect(store.remainingSkips).toBe(1)
+
+      store.skipQuestion()
+      expect(store.skippedCount).toBe(2)
+      expect(store.canSkip).toBe(false)
+      expect(store.remainingSkips).toBe(0)
+
+      expect(store.skipQuestion()).toBe(false)
+      expect(store.skippedCount).toBe(2)
+    })
+
+    it('refuses to skip a verified current question even with skips remaining', () => {
+      const quiz = quizWithSkips(2)
+      quiz.questions = quiz.questions.slice(0, 2)
+      useQuizStore().addQuiz(quiz)
+      const store = useQuizSessionStore()
+      store.selectQuiz('skip-quiz')
+      store.verifiedQuestions['q1'] = true
+
+      expect(store.canSkip).toBe(true)
+      expect(store.canSkipCurrentQuestion).toBe(false)
+      expect(store.skipQuestion()).toBe(false)
+      expect(store.skippedQuestions['q1']).not.toBe(true)
+      expect(store.currentQuestionIndex).toBe(0)
+    })
+  })
 })
