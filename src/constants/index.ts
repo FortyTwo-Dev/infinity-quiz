@@ -13,6 +13,23 @@ export const SCORE_THRESHOLDS = {
 /** A quiz is considered passed at or above `good` (60%). */
 export const PASS_THRESHOLD = SCORE_THRESHOLDS.good
 
+/**
+ * Bounds on an imported document. They protect the tab from a hostile or
+ * accidental payload before it is parsed, not a product rule.
+ */
+export const IMPORT_LIMITS = {
+  /** Bytes accepted for a file or a pasted document. */
+  bytes: 10 * 1024 * 1024,
+  /** Quizzes in one batch. */
+  quizzes: 500,
+  /** Questions in one quiz. */
+  questions: 500,
+  /** Options in one question. */
+  options: 12,
+  /** Characters in one text field (title, description, prompt, option, context). */
+  textLength: 50_000,
+} as const
+
 export const STORAGE_KEYS = {
   quizzes: 'infinity-quiz-quizzes',
   session: 'infinity-quiz-session',

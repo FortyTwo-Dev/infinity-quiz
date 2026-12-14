@@ -385,6 +385,51 @@ describe('useQuizImportExport', () => {
     })
   })
 
+  describe('resource limits', () => {
+    const documentByteLimit = 10 * 1024 * 1024
+
+    /** A structurally valid quiz whose serialized size exceeds the byte bound. */
+    function oversizedDocument(): string {
+      const document = JSON.stringify({
+        ...validQuiz,
+        padding: 'x'.repeat(documentByteLimit),
+      })
+
+      expect(document.length).toBeGreaterThan(documentByteLimit)
+      return document
+    }
+
+    it('rejects an oversized document without changing the catalogue', () => {
+      const quizStore = useQuizStore()
+      quizStore.addQuiz({ ...validQuiz, id: 'existing-quiz' })
+      const { importFromJson, state } = useQuizImportExport()
+
+      const success = importFromJson(oversizedDocument())
+
+      expect(success).toBe(false)
+      expect(state.value.error).not.toBeNull()
+      expect(quizStore.quizzes.map((quiz) => quiz.id)).toEqual(['existing-quiz'])
+    })
+
+    it('rejects an oversized file before reading it', async () => {
+      const { importFile, state } = useQuizImportExport()
+      const text = vi.fn<() => Promise<string>>()
+      const file = { size: documentByteLimit + 1, text } as unknown as File
+
+      const success = await importFile(file)
+
+      expect(success).toBe(false)
+      expect(text).not.toHaveBeenCalled()
+      expect(state.value.error).not.toBeNull()
+    })
+
+    it('validateJSON rejects an oversized document', () => {
+      const { validateJSON } = useQuizImportExport()
+
+      expect(validateJSON(oversizedDocument())).toBe(false)
+    })
+  })
+
   describe('clearMessages', () => {
     it('should reset error and success message', () => {
       const { clearMessages, state } = useQuizImportExport()

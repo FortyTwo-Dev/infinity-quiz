@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { Quiz } from '../types/quiz'
 import { normalizeQuizTheme } from './theme'
 import { THEME_ACCENTS, THEME_MODES } from '../constants/themes'
+import { IMPORT_LIMITS } from '../constants'
 
 // ============================================================================
 // Schemas Zod
@@ -18,7 +19,7 @@ export const ThemeSelectionSchema = z.object({
  */
 export const QuestionContextSchema = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-  z.string().optional(),
+  z.string().max(IMPORT_LIMITS.textLength).optional(),
 )
 
 const SingleChoiceQuestionSchema = z
@@ -26,13 +27,16 @@ const SingleChoiceQuestionSchema = z
     // Absent on data written before question types; treated as 'single'.
     type: z.literal('single').optional(),
     id: z.string().min(1),
-    text: z.string().min(1),
+    text: z.string().min(1).max(IMPORT_LIMITS.textLength),
     context: QuestionContextSchema,
-    options: z.array(z.string().min(1)).min(2),
+    options: z
+      .array(z.string().min(1).max(IMPORT_LIMITS.textLength))
+      .min(2)
+      .max(IMPORT_LIMITS.options),
     correctAnswerIndex: z.number().int().nonnegative(),
     timeLimit: z.number().positive().optional(),
     shuffleAnswers: z.boolean().optional(),
-    explanation: z.string().optional(),
+    explanation: z.string().max(IMPORT_LIMITS.textLength).optional(),
   })
   .superRefine((q, ctx) => {
     if (q.correctAnswerIndex >= q.options.length) {
@@ -59,13 +63,16 @@ const MultipleChoiceQuestionSchema = z
   .object({
     type: z.literal('multiple'),
     id: z.string().min(1),
-    text: z.string().min(1),
+    text: z.string().min(1).max(IMPORT_LIMITS.textLength),
     context: QuestionContextSchema,
-    options: z.array(z.string().min(1)).min(2),
+    options: z
+      .array(z.string().min(1).max(IMPORT_LIMITS.textLength))
+      .min(2)
+      .max(IMPORT_LIMITS.options),
     correctAnswerIndices: z.array(z.number().int().nonnegative()).min(1),
     timeLimit: z.number().positive().optional(),
     shuffleAnswers: z.boolean().optional(),
-    explanation: z.string().optional(),
+    explanation: z.string().max(IMPORT_LIMITS.textLength).optional(),
   })
   .superRefine((q, ctx) => {
     if (new Set(q.correctAnswerIndices).size !== q.correctAnswerIndices.length) {
@@ -93,9 +100,9 @@ export const QuestionSchema = z.union([
 export const QuizSchema = z
   .object({
     id: z.string().min(1),
-    title: z.string().min(1),
-    description: z.string().min(1),
-    questions: z.array(QuestionSchema).min(1),
+    title: z.string().min(1).max(IMPORT_LIMITS.textLength),
+    description: z.string().min(1).max(IMPORT_LIMITS.textLength),
+    questions: z.array(QuestionSchema).min(1).max(IMPORT_LIMITS.questions),
     timeLimit: z.number().positive().optional(),
     shuffleQuestions: z.boolean().optional(),
     shuffleAnswers: z.boolean().optional(),
@@ -103,8 +110,8 @@ export const QuizSchema = z
     enableReviewMode: z.boolean().optional(),
     feedbackEnabled: z.boolean().optional(),
     multipleScoring: z.enum(['strict', 'partial']).optional(),
-    category: z.string().optional(),
-    tags: z.array(z.string()).optional(),
+    category: z.string().max(IMPORT_LIMITS.textLength).optional(),
+    tags: z.array(z.string().max(IMPORT_LIMITS.textLength)).optional(),
     // Storage and imports carry names written by the daisyUI build; an
     // unrecognised value resets the theme instead of rejecting the quiz.
     theme: z.preprocess(normalizeQuizTheme, ThemeSelectionSchema.optional()),
@@ -168,17 +175,23 @@ export const FormQuestionSchema = z
     // Absent on data written before question types; treated as 'single'.
     type: z.enum(['single', 'boolean', 'multiple']).optional(),
     id: z.string().optional(),
-    text: z.string().min(1, 'Question text is required'),
+    text: z
+      .string()
+      .min(1, 'Question text is required')
+      .max(IMPORT_LIMITS.textLength, 'Question text is too long'),
     context: QuestionContextSchema,
     // A boolean question may still carry the empty options of the single
     // default; they are ignored by the per-type refinement below.
-    options: z.array(z.string()).optional(),
+    options: z
+      .array(z.string().max(IMPORT_LIMITS.textLength, 'Option is too long'))
+      .max(IMPORT_LIMITS.options, 'Too many options')
+      .optional(),
     correctAnswerIndex: z.number().int().nonnegative().optional(),
     correctAnswer: z.boolean().optional(),
     correctAnswerIndices: z.array(z.number().int().nonnegative()).optional(),
     timeLimit: z.number().positive('Time limit must be positive').optional(),
     shuffleAnswers: z.boolean().optional(),
-    explanation: z.string().optional(),
+    explanation: z.string().max(IMPORT_LIMITS.textLength).optional(),
   })
   .superRefine((q, ctx) => {
     // A boolean question has no options and no index to validate.
@@ -244,10 +257,10 @@ export const FormQuestionSchema = z
  * them explicitly; optional quiz fields stay optional.
  */
 export const QuizFormSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().min(1, 'Description is required'),
-  category: z.string().optional(),
-  tags: z.array(z.string()),
+  title: z.string().min(1, 'Title is required').max(IMPORT_LIMITS.textLength),
+  description: z.string().min(1, 'Description is required').max(IMPORT_LIMITS.textLength),
+  category: z.string().max(IMPORT_LIMITS.textLength).optional(),
+  tags: z.array(z.string().max(IMPORT_LIMITS.textLength)),
   timeLimit: z.number().positive('Time limit must be positive').optional(),
   shuffleQuestions: z.boolean(),
   shuffleAnswers: z.boolean(),
@@ -255,7 +268,10 @@ export const QuizFormSchema = z.object({
   enableReviewMode: z.boolean(),
   feedbackEnabled: z.boolean(),
   multipleScoring: z.enum(['strict', 'partial']).optional(),
-  questions: z.array(FormQuestionSchema).min(1, 'At least one question is required'),
+  questions: z
+    .array(FormQuestionSchema)
+    .min(1, 'At least one question is required')
+    .max(IMPORT_LIMITS.questions, 'Too many questions'),
   // A `<mode>-<accent>` option value, or empty for the default theme.
   theme: z.string().optional(),
 })
@@ -280,7 +296,7 @@ export function validateQuizJSON(jsonData: string): ValidationResult {
     const parsed = JSON.parse(jsonData)
 
     if (Array.isArray(parsed)) {
-      const result = z.array(QuizSchema).min(1).safeParse(parsed)
+      const result = z.array(QuizSchema).min(1).max(IMPORT_LIMITS.quizzes).safeParse(parsed)
       if (!result.success) {
         const errors: string[] = result.error.issues.map((issue) => issue.message)
         return { valid: false, errors }
@@ -308,7 +324,7 @@ export function parseAndValidateQuizJSON(jsonData: string): Quiz | Quiz[] | null
     const parsed = JSON.parse(jsonData)
 
     if (Array.isArray(parsed)) {
-      const result = z.array(QuizSchema).min(1).safeParse(parsed)
+      const result = z.array(QuizSchema).min(1).max(IMPORT_LIMITS.quizzes).safeParse(parsed)
       return result.success ? result.data : null
     } else {
       const result = QuizSchema.safeParse(parsed)

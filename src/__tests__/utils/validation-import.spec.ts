@@ -158,3 +158,111 @@ describe('rejected imports leave the catalogue untouched', () => {
     expect(store.quizzes.map((stored) => stored.id)).toEqual(['fresh-quiz'])
   })
 })
+
+describe('import validation resource limits', () => {
+  const maxQuestions = 500
+  const maxOptions = 12
+  const maxTextLength = 50_000
+
+  function questions(count: number) {
+    return Array.from({ length: count }, (_, index) => ({
+      ...question,
+      id: `q-${index}`,
+    }))
+  }
+
+  function options(count: number) {
+    return Array.from({ length: count }, (_, index) => `Option ${index}`)
+  }
+
+  describe('questions per quiz', () => {
+    it('rejects 501 questions', () => {
+      const payload = { ...quiz, questions: questions(maxQuestions + 1) }
+
+      expect(accepts(payload)).toBe(false)
+      expect(parses(payload)).toBe(false)
+    })
+
+    it('accepts exactly 500 questions', () => {
+      const payload = { ...quiz, questions: questions(maxQuestions) }
+
+      expect(accepts(payload)).toBe(true)
+      expect(parses(payload)).toBe(true)
+    })
+  })
+
+  describe('options per question', () => {
+    it('rejects 13 options', () => {
+      const payload = {
+        ...quiz,
+        questions: [{ ...question, options: options(maxOptions + 1), correctAnswerIndex: 0 }],
+      }
+
+      expect(accepts(payload)).toBe(false)
+      expect(parses(payload)).toBe(false)
+    })
+
+    it('accepts exactly 12 options', () => {
+      const payload = {
+        ...quiz,
+        questions: [{ ...question, options: options(maxOptions), correctAnswerIndex: 0 }],
+      }
+
+      expect(accepts(payload)).toBe(true)
+      expect(parses(payload)).toBe(true)
+    })
+  })
+
+  describe('text length', () => {
+    const longestAccepted = 'a'.repeat(maxTextLength)
+    const tooLong = 'a'.repeat(maxTextLength + 1)
+
+    it('rejects a question text of 50 001 characters', () => {
+      const payload = { ...quiz, questions: [{ ...question, text: tooLong }] }
+
+      expect(accepts(payload)).toBe(false)
+      expect(parses(payload)).toBe(false)
+    })
+
+    it('accepts a question text of 50 000 characters', () => {
+      const payload = { ...quiz, questions: [{ ...question, text: longestAccepted }] }
+
+      expect(accepts(payload)).toBe(true)
+      expect(parses(payload)).toBe(true)
+    })
+
+    it('rejects a title of 50 001 characters', () => {
+      const payload = { ...quiz, title: tooLong }
+
+      expect(accepts(payload)).toBe(false)
+      expect(parses(payload)).toBe(false)
+    })
+
+    it('accepts a title of 50 000 characters', () => {
+      const payload = { ...quiz, title: longestAccepted }
+
+      expect(accepts(payload)).toBe(true)
+      expect(parses(payload)).toBe(true)
+    })
+
+    it('rejects an option of 50 001 characters', () => {
+      const payload = {
+        ...quiz,
+        questions: [{ ...question, options: [tooLong, 'B'], correctAnswerIndex: 0 }],
+      }
+
+      expect(accepts(payload)).toBe(false)
+      expect(parses(payload)).toBe(false)
+    })
+
+    it('accepts an option of 50 000 characters', () => {
+      const payload = {
+        ...quiz,
+        questions: [{ ...question, options: [longestAccepted, 'B'], correctAnswerIndex: 0 }],
+      }
+
+      expect(accepts(payload)).toBe(true)
+      expect(parses(payload)).toBe(true)
+    })
+  })
+})

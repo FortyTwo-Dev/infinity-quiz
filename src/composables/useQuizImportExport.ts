@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { useQuizStore } from '../stores'
 import { validateQuizJSON } from '../utils/validation'
+import { IMPORT_LIMITS } from '../constants'
 
 export interface ImportExportState {
   jsonData: string
@@ -98,6 +99,11 @@ export function useQuizImportExport() {
   const importFromJson = (jsonData: string): boolean => {
     clearMessages()
 
+    if (jsonData.length > IMPORT_LIMITS.bytes) {
+      state.value.error = 'This document is too large to import'
+      return false
+    }
+
     let parsed: unknown
     try {
       parsed = JSON.parse(jsonData)
@@ -111,6 +117,11 @@ export function useQuizImportExport() {
 
   /** Read a selected file and import its content. */
   const importFile = async (file: File): Promise<boolean> => {
+    if (file.size > IMPORT_LIMITS.bytes) {
+      state.value.error = 'This file is too large to import'
+      return false
+    }
+
     try {
       const text = await file.text()
       state.value.jsonData = text
@@ -139,6 +150,7 @@ export function useQuizImportExport() {
   }
 
   const validateJSON = (jsonData: string): boolean => {
+    if (jsonData.length > IMPORT_LIMITS.bytes) return false
     const result = validateQuizJSON(jsonData)
     return result.valid
   }
