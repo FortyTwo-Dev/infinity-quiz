@@ -240,4 +240,36 @@ describe('renderMarkdown', () => {
       expect(attribute.name).toBe('data-lang')
     }
   })
+
+  describe('raw fragments and line breaks', () => {
+    it.each([
+      { name: 'a break', source: '<br>', selector: 'br' },
+      { name: 'an ordered list', source: '<ol><li>item</li></ol>', selector: 'ol > li' },
+      { name: 'a horizontal rule', source: '<hr>', selector: 'hr' },
+      {
+        name: 'a table',
+        source: '<table><tbody><tr><td>cell</td></tr></tbody></table>',
+        selector: 'table td',
+      },
+    ])('keeps $name', ({ source, selector }) => {
+      expect(domOf(renderMarkdown(source)).querySelector(selector)).not.toBeNull()
+    })
+
+    it('renders a single newline as a line break', () => {
+      expect(domOf(renderMarkdown('first line\nsecond line')).querySelector('br')).not.toBeNull()
+    })
+
+    it('removes a raw data attribute', () => {
+      const html = renderMarkdown('<span data-secret="1">x</span>')
+
+      expect(html).not.toContain('data-secret')
+      expect(domOf(html).querySelector('[data-secret]')).toBeNull()
+    })
+
+    it('reads a padded fence info string as its language', () => {
+      const code = codeOf(renderMarkdown('```  ts  extra\nconst a = 1\n```'))
+
+      expect(code.getAttribute('data-lang')).toBe('ts')
+    })
+  })
 })

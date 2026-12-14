@@ -98,6 +98,17 @@ describe('useQuizImportExport', () => {
 
       expect(state.value.error).toBeNull()
     })
+
+    it('should clear a previous error and report success', () => {
+      const { importFromJson, state } = useQuizImportExport()
+
+      state.value.error = 'stale error'
+      const success = importFromJson(JSON.stringify(validQuiz))
+
+      expect(success).toBe(true)
+      expect(state.value.error).toBeNull()
+      expect(state.value.successMessage).toBe('Quiz imported successfully')
+    })
   })
 
   describe('exportSingleQuiz', () => {
@@ -425,6 +436,15 @@ describe('useQuizImportExport', () => {
       expect(quizStore.quizzes.map((quiz) => quiz.id)).toEqual(['existing-quiz'])
     })
 
+    it('names the oversized document error', () => {
+      const { importFromJson, state } = useQuizImportExport()
+
+      const success = importFromJson(oversizedDocument())
+
+      expect(success).toBe(false)
+      expect(state.value.error).toBe('This document is too large to import')
+    })
+
     it('imports a document of exactly the byte bound', () => {
       const quizStore = useQuizStore()
       const { importFromJson, state } = useQuizImportExport()
@@ -466,6 +486,18 @@ describe('useQuizImportExport', () => {
       expect(success).toBe(false)
       expect(text).not.toHaveBeenCalled()
       expect(state.value.error).not.toBeNull()
+    })
+
+    it('names the oversized file error', async () => {
+      const { importFile, state } = useQuizImportExport()
+      const text = vi.fn<() => Promise<string>>()
+      const file = { size: documentByteLimit + 1, text } as unknown as File
+
+      const success = await importFile(file)
+
+      expect(success).toBe(false)
+      expect(text).not.toHaveBeenCalled()
+      expect(state.value.error).toBe('This file is too large to import')
     })
 
     it('validateJSON rejects an oversized document', () => {

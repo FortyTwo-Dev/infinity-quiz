@@ -109,4 +109,36 @@ describe('duplicateQuiz copies nested structures', () => {
     expect(singleChoice(copy).options).toEqual(['A', 'B'])
     expect(multipleChoice(copy).correctAnswerIndices).toEqual([0, 1])
   })
+
+  it('copies nested arrays by value at duplication time', () => {
+    const { original, copy } = duplicateSource()
+
+    expect(copy.tags).toEqual(original.tags)
+    expect(singleChoice(copy).options).toEqual(singleChoice(original).options)
+    expect(multipleChoice(copy).options).toEqual(multipleChoice(original).options)
+    expect(multipleChoice(copy).correctAnswerIndices).toEqual(
+      multipleChoice(original).correctAnswerIndices,
+    )
+  })
+
+  it('duplicates a boolean question without choice arrays', () => {
+    const store = useQuizStore()
+    store.addQuiz({
+      id: 'boolean-quiz',
+      title: 'Boolean',
+      description: 'A quiz with a boolean question',
+      questions: [{ type: 'boolean', id: 'q-b', text: 'Is it true?', correctAnswer: true }],
+    })
+
+    const duplicate = store.duplicateQuiz('boolean-quiz')
+    if (!duplicate) throw new Error('duplicateQuiz returned null for a stored quiz')
+
+    const [question] = duplicate.questions
+    if (question?.type !== 'boolean') throw new Error('expected a boolean question')
+
+    expect(question.type).toBe('boolean')
+    expect(question.correctAnswer).toBe(true)
+    expect(question).not.toHaveProperty('options')
+    expect(question).not.toHaveProperty('correctAnswerIndices')
+  })
 })
