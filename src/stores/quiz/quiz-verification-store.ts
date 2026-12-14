@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
+import { hasAnswer, isAnswerCorrect } from '../../utils/answer'
 import { useQuizSessionStore } from './quiz-session-store'
 
 export const useQuizVerificationStore = defineStore('quizVerification', () => {
@@ -15,7 +16,7 @@ export const useQuizVerificationStore = defineStore('quizVerification', () => {
     const question = sessionStore.currentQuestion
     if (!question || !isAnswerVerified.value) return null
     const userAnswer = sessionStore.getAnswerForQuestion(question.id)
-    return userAnswer === question.correctAnswerIndex
+    return isAnswerCorrect(question, userAnswer)
   })
 
   // Getters
@@ -42,10 +43,10 @@ export const useQuizVerificationStore = defineStore('quizVerification', () => {
     if (!question) return false
 
     const userAnswer = sessionStore.getAnswerForCurrentQuestion()
-    if (userAnswer === undefined || userAnswer === null) return false
+    if (!hasAnswer(question, userAnswer)) return false
 
     sessionStore.verifiedQuestions[question.id] = true
-    return userAnswer === question.correctAnswerIndex
+    return isAnswerCorrect(question, userAnswer)
   }
 
   const continueToNext = (): boolean => {

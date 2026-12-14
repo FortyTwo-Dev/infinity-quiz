@@ -21,6 +21,7 @@ const STEP_FIELDS: Record<QuizFormStep, Path<QuizFormValues>[]> = {
 
 function createEmptyQuestion(): FormQuestion {
   return {
+    type: 'single',
     text: '',
     options: ['', ''],
     correctAnswerIndex: 0,
@@ -57,6 +58,7 @@ function quizToFormValues(quiz: Quiz): QuizFormValues {
     enableReviewMode: quiz.enableReviewMode ?? false,
     feedbackEnabled: quiz.feedbackEnabled ?? false,
     questions: quiz.questions.map((q) => ({
+      type: q.type ?? 'single',
       id: q.id,
       text: q.text,
       context: q.context,
@@ -85,6 +87,7 @@ function formValuesToQuiz(values: QuizFormValues, quizId: string): Quiz {
     feedbackEnabled: values.feedbackEnabled,
     questions: values.questions.map((q, index) => ({
       // Reuse the existing id when editing; assign one for new questions.
+      type: q.type ?? 'single',
       id: q.id ?? `q-${Date.now()}-${index}`,
       text: q.text,
       context: q.context?.trim() || undefined,

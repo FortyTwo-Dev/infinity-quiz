@@ -7,6 +7,7 @@ import router from './router'
 import { useThemeStore, useAccessibilityStore } from './stores'
 import { STORAGE_KEYS } from './constants'
 import { migrateQuizCatalogue, migrateThemeStorage } from './utils/theme'
+import { migrateQuestionTypes, migrateSessionQuestionTypes } from './utils/quiz-migration'
 
 // Import styles: the cascade order comes first (index.html), then the theme
 // package, then the application's brand layer.
@@ -19,11 +20,11 @@ import './css/quiz/index.css'
 import './css/views/index.css'
 
 /**
- * Rewrite the theme payloads written by the daisyUI build before any store
- * rehydrates them: a theme is now a mode and an accent, not a theme name.
+ * Rewrite the payloads written by older builds before any store rehydrates
+ * them: a theme is now a mode and an accent, and a question names its type.
  * Idempotent, and silent when storage is unavailable.
  */
-function migrateStoredThemes() {
+function migrateStoredPayloads() {
   if (typeof localStorage === 'undefined') return
 
   try {
@@ -33,12 +34,18 @@ function migrateStoredThemes() {
     )
     const catalogue = migrateQuizCatalogue(localStorage.getItem(STORAGE_KEYS.quizzes))
     if (catalogue !== null) localStorage.setItem(STORAGE_KEYS.quizzes, catalogue)
+
+    const typedCatalogue = migrateQuestionTypes(localStorage.getItem(STORAGE_KEYS.quizzes))
+    if (typedCatalogue !== null) localStorage.setItem(STORAGE_KEYS.quizzes, typedCatalogue)
+
+    const session = migrateSessionQuestionTypes(localStorage.getItem(STORAGE_KEYS.session))
+    if (session !== null) localStorage.setItem(STORAGE_KEYS.session, session)
   } catch {
     // Storage can be denied (private mode) or full: the app runs on defaults.
   }
 }
 
-migrateStoredThemes()
+migrateStoredPayloads()
 
 const app = createApp(App)
 const pinia = createPinia()

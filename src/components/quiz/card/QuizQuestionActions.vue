@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ItButton } from '@infinitylib/infinity-theme-vue'
 import { ItCardActions } from '@/components/itheme'
+import type { AnswerValue } from '@/types'
 
 interface Props {
   hasPreviousQuestion: boolean
@@ -10,7 +11,7 @@ interface Props {
   remainingSkips: number | null
   hasFeedbackEnabled: boolean
   isCurrentQuestionVerified: boolean
-  selectedAnswer: number | null
+  selectedAnswer: AnswerValue
   hasTimeLimit: boolean
 }
 

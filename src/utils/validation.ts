@@ -23,6 +23,8 @@ export const QuestionContextSchema = z.preprocess(
 
 export const QuestionSchema = z
   .object({
+    // Absent on data written before question types; treated as 'single'.
+    type: z.literal('single').optional(),
     id: z.string().min(1),
     text: z.string().min(1),
     context: QuestionContextSchema,
@@ -70,6 +72,8 @@ export const QuizSchema = z.object({
  */
 export const FormQuestionSchema = z
   .object({
+    // Absent on data written before question types; treated as 'single'.
+    type: z.literal('single').optional(),
     id: z.string().optional(),
     text: z.string().min(1, 'Question text is required'),
     context: QuestionContextSchema,

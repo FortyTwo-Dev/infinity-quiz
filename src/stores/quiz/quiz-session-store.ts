@@ -4,8 +4,9 @@ import { useQuizStore } from './quiz-store'
 import { useQuizHistoryStore } from './quiz-history-store'
 import { isPassed } from '../../utils/score'
 import { shuffle } from '../../utils/array-utils'
+import { isAnswerCorrect } from '../../utils/answer'
 import { STORAGE_KEYS } from '../../constants'
-import type { Quiz, QuestionResult } from '../../types/quiz'
+import type { AnswerValue, Quiz, QuestionResult } from '../../types/quiz'
 
 export const useQuizSessionStore = defineStore(
   'quizSession',
@@ -18,7 +19,7 @@ export const useQuizSessionStore = defineStore(
     // State
     const currentQuizId = ref<string | null>(null)
     const currentQuestionIndex = ref<number>(0)
-    const selectedAnswers = ref<Record<string, number | null>>({})
+    const selectedAnswers = ref<Record<string, AnswerValue>>({})
     const skippedQuestions = ref<Record<string, true>>({})
     const verifiedQuestions = ref<Record<string, true>>({})
     const score = ref<number>(0)
@@ -119,7 +120,7 @@ export const useQuizSessionStore = defineStore(
         return {
           question,
           userAnswer,
-          isCorrect: userAnswer === question.correctAnswerIndex,
+          isCorrect: isAnswerCorrect(question, userAnswer),
           isSkipped,
         }
       })
@@ -240,7 +241,7 @@ export const useQuizSessionStore = defineStore(
       }
     }
 
-    const selectAnswer = (answerIndex: number) => {
+    const selectAnswer = (answer: AnswerValue) => {
       const question = currentQuestion.value
       if (!question) return
 
@@ -249,7 +250,7 @@ export const useQuizSessionStore = defineStore(
         return
       }
 
-      selectedAnswers.value[question.id] = answerIndex
+      selectedAnswers.value[question.id] = answer
       delete skippedQuestions.value[question.id]
     }
 
@@ -276,11 +277,8 @@ export const useQuizSessionStore = defineStore(
 
       let newScore = 0
       for (const question of quiz.questions) {
-        const selectedIndex = selectedAnswers.value[question.id]
-        if (selectedIndex !== undefined && selectedIndex !== null) {
-          if (selectedIndex === question.correctAnswerIndex) {
-            newScore += 1
-          }
+        if (isAnswerCorrect(question, selectedAnswers.value[question.id] ?? null)) {
+          newScore += 1
         }
       }
       score.value = newScore
@@ -384,13 +382,13 @@ export const useQuizSessionStore = defineStore(
       quizSeed.value = null
     }
 
-    const getAnswerForCurrentQuestion = (): number | null => {
+    const getAnswerForCurrentQuestion = (): AnswerValue => {
       const question = currentQuestion.value
       if (!question) return null
       return selectedAnswers.value[question.id] ?? null
     }
 
-    const getAnswerForQuestion = (questionId: string): number | null => {
+    const getAnswerForQuestion = (questionId: string): AnswerValue => {
       return selectedAnswers.value[questionId] ?? null
     }
 

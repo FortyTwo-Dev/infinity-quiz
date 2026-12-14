@@ -1,16 +1,30 @@
 import type { ThemeSelection } from '../constants/themes'
 
-export interface Question {
+/** The kinds of question the app can carry. */
+export type QuestionType = 'single'
+
+/** Fields every question shares, whatever its type. */
+export interface QuestionBase {
   id: string
   text: string
   /** Optional Markdown shown under the question: a code sample, a passage, a table. */
   context?: string
-  options: string[]
-  correctAnswerIndex: number
   timeLimit?: number // Time limit in seconds for this specific question
   shuffleAnswers?: boolean // Whether to shuffle the order of answers for this question
   explanation?: string // Explanation shown when feedback is enabled (required if quiz.feedbackEnabled is true)
 }
+
+export interface SingleChoiceQuestion extends QuestionBase {
+  /** Absent on data written before question types; treated as 'single'. */
+  type?: 'single'
+  options: string[]
+  correctAnswerIndex: number
+}
+
+export type Question = SingleChoiceQuestion
+
+/** A stored answer. It widens as the question types are added. */
+export type AnswerValue = number | null
 
 export interface Quiz {
   id: string
@@ -30,7 +44,7 @@ export interface Quiz {
 
 export interface QuestionResult {
   question: Question
-  userAnswer: number | null
+  userAnswer: AnswerValue
   isCorrect: boolean
   isSkipped: boolean
 }
@@ -59,9 +73,9 @@ export interface GlobalStats {
 export interface QuizState {
   currentQuizId: string | null
   currentQuestionIndex: number
-  selectedAnswers: Record<string, number | null>
+  selectedAnswers: Record<string, AnswerValue>
   score: number
   isCompleted: boolean
 }
 
-export type QuizAnswer = number | null
+export type QuizAnswer = AnswerValue

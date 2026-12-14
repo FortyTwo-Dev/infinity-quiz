@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ItCard, ItCardBody, ItCardTitle } from '@/components/itheme'
-import type { Question } from '@/types'
+import type { AnswerValue, Question } from '@/types'
 import type { QuestionOption } from '@/composables/useQuiz'
 import { MarkdownContent } from '../content'
 import QuizQuestionActions from './QuizQuestionActions.vue'
@@ -8,7 +8,7 @@ import QuizQuestionActions from './QuizQuestionActions.vue'
 interface Props {
   question: Question
   questionOptions: QuestionOption[]
-  selectedAnswer: number | null
+  selectedAnswer: AnswerValue
   isAnswerVerified: boolean
   isCurrentQuestionVerified: boolean
   hasPreviousQuestion: boolean

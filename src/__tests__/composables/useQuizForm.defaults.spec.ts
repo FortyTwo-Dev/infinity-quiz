@@ -76,6 +76,7 @@ describe('useQuizForm defaults', () => {
       theme: undefined,
       questions: [
         {
+          type: 'single',
           text: '',
           options: ['', ''],
           correctAnswerIndex: 0,
@@ -199,7 +200,12 @@ describe('useQuizForm defaults', () => {
 
     addQuestion()
     expect(values.questions).toHaveLength(2)
-    expect(values.questions[1]).toEqual({ text: '', options: ['', ''], correctAnswerIndex: 0 })
+    expect(values.questions[1]).toEqual({
+      type: 'single',
+      text: '',
+      options: ['', ''],
+      correctAnswerIndex: 0,
+    })
 
     removeQuestionAt(0)
     expect(values.questions).toHaveLength(1)

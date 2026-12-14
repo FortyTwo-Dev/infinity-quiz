@@ -4,6 +4,7 @@ import { PhCheckCircle, PhXCircle, PhArrowClockwise } from '@phosphor-icons/vue'
 import { ItBadge, ItCard, ItCardBody } from '@/components/itheme'
 import type { WidgetVariant } from '@/components/itheme'
 import type { QuestionResult } from '@/types'
+import { formatCorrectAnswer } from '../../../utils/answer'
 import { MarkdownContent } from '../content'
 
 interface Props {
@@ -38,10 +39,7 @@ function optionState(optionIndex: number): string {
   return 'plain'
 }
 
-const correctAnswerText = computed(
-  () =>
-    props.questionResult.question.options[props.questionResult.question.correctAnswerIndex] ?? '',
-)
+const correctAnswerText = computed(() => formatCorrectAnswer(props.questionResult.question))
 </script>
 
 <template>
