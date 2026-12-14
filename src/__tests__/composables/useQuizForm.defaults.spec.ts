@@ -124,6 +124,26 @@ describe('useQuizForm defaults', () => {
     expect(values.questions[0]?.correctAnswerIndex).toBe(2)
   })
 
+  it('maps a stored boolean question into the form without options', () => {
+    useQuizStore().addQuiz(
+      quizBuilder({
+        id: 'quiz-1',
+        questions: [
+          { type: 'boolean', id: 'boolean-7', text: 'Is the sky blue?', correctAnswer: false },
+        ],
+      }),
+    )
+
+    const { values } = mountForm('quiz-1')
+
+    expect(values.questions).toHaveLength(1)
+    expect(values.questions[0]?.type).toBe('boolean')
+    expect(values.questions[0]?.text).toBe('Is the sky blue?')
+    expect(values.questions[0]?.correctAnswer).toBe(false)
+    expect(values.questions[0]).not.toHaveProperty('options')
+    expect(values.questions[0]).not.toHaveProperty('correctAnswerIndex')
+  })
+
   it('maps the stored theme selection to the form value', () => {
     useQuizStore().addQuiz(
       quizBuilder({
@@ -191,6 +211,20 @@ describe('useQuizForm defaults', () => {
     await goToNextStep()
 
     expect(currentStepIndex.value).toBe(1)
+  })
+
+  it('validates a boolean question without requiring options', async () => {
+    const form = mountForm()
+
+    form.setFieldValue('title', 'Boolean quiz')
+    form.setFieldValue('description', 'A quiz with a true or false question')
+    form.setFieldValue('questions', [{ type: 'boolean', text: 'Is the sky blue?' }])
+    form.goToStep(1)
+
+    await form.goToNextStep()
+
+    expect(form.currentStepIndex.value).toBe(2)
+    expect(form.currentStep.value).toBe('settings')
   })
 
   it('appends and removes questions, keeping the last one', async () => {
@@ -261,6 +295,43 @@ describe('useQuizForm defaults', () => {
     expect(stored?.questions).toHaveLength(1)
     expect(stored?.questions[0]?.context).toBeUndefined()
     expect(router.push).toHaveBeenCalledWith({ name: 'quiz-management' })
+  })
+
+  it('submits a boolean question with its boolean answer', async () => {
+    const quizStore = useQuizStore()
+    const form = mountForm()
+
+    form.setFieldValue('title', 'Boolean quiz')
+    form.setFieldValue('description', 'A quiz with a true or false question')
+    form.setFieldValue('questions', [
+      { type: 'boolean', text: 'Is the sky blue?', correctAnswer: false },
+    ])
+
+    await form.submit()
+
+    expect(quizStore.quizzes).toHaveLength(1)
+    const stored = quizStore.quizzes[0]?.questions[0]
+    expect(stored).toMatchObject({
+      type: 'boolean',
+      text: 'Is the sky blue?',
+      correctAnswer: false,
+    })
+    expect(stored).not.toHaveProperty('options')
+    expect(stored).not.toHaveProperty('correctAnswerIndex')
+  })
+
+  it('defaults a boolean answer to True when the form carries none', async () => {
+    const quizStore = useQuizStore()
+    const form = mountForm()
+
+    form.setFieldValue('title', 'Boolean quiz')
+    form.setFieldValue('description', 'A quiz with a true or false question')
+    form.setFieldValue('questions', [{ type: 'boolean', text: 'Is the sky blue?' }])
+
+    await form.submit()
+
+    const stored = quizStore.quizzes[0]?.questions[0]
+    expect(stored).toMatchObject({ type: 'boolean', correctAnswer: true })
   })
 
   it('submits the selected theme as a theme selection', async () => {

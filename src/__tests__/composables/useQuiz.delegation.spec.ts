@@ -100,13 +100,32 @@ describe('useQuiz delegation', () => {
     expect(subject.currentQuestionOptions.value).toEqual([])
   })
 
+  it('returns no options for a boolean question even when answers are shuffled', () => {
+    seedQuiz({
+      shuffleAnswers: true,
+      questions: [
+        {
+          type: 'boolean',
+          id: 'b1',
+          text: 'Is the sky blue?',
+          correctAnswer: true,
+        },
+      ],
+    })
+    const subject = inScope(() => useQuiz())
+
+    expect(subject.currentQuestionOptions.value).toEqual([])
+  })
+
   it('keeps the original order when shuffling is disabled everywhere', () => {
     const quiz = seedQuiz()
     const subject = inScope(() => useQuiz())
 
     const options = subject.currentQuestionOptions.value
+    const first = quiz.questions[0]
+    const original = first && first.type !== 'boolean' ? first.options : []
 
-    expect(options.map((entry) => entry.option)).toEqual(quiz.questions[0]?.options)
+    expect(options.map((entry) => entry.option)).toEqual(original)
     expect(options.map((entry) => entry.originalIndex)).toEqual([0, 1, 2])
   })
 
@@ -124,7 +143,8 @@ describe('useQuiz delegation', () => {
     const subject = inScope(() => useQuiz())
 
     const options = subject.currentQuestionOptions.value
-    const original = quiz.questions[0]?.options ?? []
+    const first = quiz.questions[0]
+    const original = first && first.type !== 'boolean' ? first.options : []
 
     expect(options).toHaveLength(original.length)
     expect(options.map((entry) => entry.option).sort()).toEqual([...original].sort())

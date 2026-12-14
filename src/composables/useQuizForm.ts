@@ -57,17 +57,31 @@ function quizToFormValues(quiz: Quiz): QuizFormValues {
     maxSkips: quiz.maxSkips,
     enableReviewMode: quiz.enableReviewMode ?? false,
     feedbackEnabled: quiz.feedbackEnabled ?? false,
-    questions: quiz.questions.map((q) => ({
-      type: q.type ?? 'single',
-      id: q.id,
-      text: q.text,
-      context: q.context,
-      options: [...q.options],
-      correctAnswerIndex: q.correctAnswerIndex,
-      timeLimit: q.timeLimit,
-      shuffleAnswers: q.shuffleAnswers,
-      explanation: q.explanation,
-    })),
+    questions: quiz.questions.map((q) => {
+      if (q.type === 'boolean') {
+        return {
+          type: 'boolean' as const,
+          id: q.id,
+          text: q.text,
+          context: q.context,
+          correctAnswer: q.correctAnswer,
+          timeLimit: q.timeLimit,
+          shuffleAnswers: q.shuffleAnswers,
+          explanation: q.explanation,
+        }
+      }
+      return {
+        type: 'single' as const,
+        id: q.id,
+        text: q.text,
+        context: q.context,
+        options: [...q.options],
+        correctAnswerIndex: q.correctAnswerIndex,
+        timeLimit: q.timeLimit,
+        shuffleAnswers: q.shuffleAnswers,
+        explanation: q.explanation,
+      }
+    }),
     theme: themeToOptionValue(quiz.theme),
   }
 }
@@ -85,18 +99,26 @@ function formValuesToQuiz(values: QuizFormValues, quizId: string): Quiz {
     maxSkips: values.maxSkips,
     enableReviewMode: values.enableReviewMode,
     feedbackEnabled: values.feedbackEnabled,
-    questions: values.questions.map((q, index) => ({
+    questions: values.questions.map((q, index) => {
       // Reuse the existing id when editing; assign one for new questions.
-      type: q.type ?? 'single',
-      id: q.id ?? `q-${Date.now()}-${index}`,
-      text: q.text,
-      context: q.context?.trim() || undefined,
-      options: q.options,
-      correctAnswerIndex: q.correctAnswerIndex,
-      timeLimit: q.timeLimit,
-      shuffleAnswers: q.shuffleAnswers,
-      explanation: q.explanation,
-    })),
+      const base = {
+        id: q.id ?? `q-${Date.now()}-${index}`,
+        text: q.text,
+        context: q.context?.trim() || undefined,
+        timeLimit: q.timeLimit,
+        shuffleAnswers: q.shuffleAnswers,
+        explanation: q.explanation,
+      }
+      if (q.type === 'boolean') {
+        return { ...base, type: 'boolean' as const, correctAnswer: q.correctAnswer ?? true }
+      }
+      return {
+        ...base,
+        type: 'single' as const,
+        options: q.options ?? [],
+        correctAnswerIndex: q.correctAnswerIndex ?? 0,
+      }
+    }),
     theme: normalizeQuizTheme(values.theme),
   }
 }
@@ -151,12 +173,16 @@ export function useQuizForm(quizId?: string) {
     const paths = [...STEP_FIELDS[currentStep.value]]
 
     if (currentStep.value === 'questions') {
-      values.questions.forEach((_, index) => {
-        paths.push(
-          `questions[${index}].text` as Path<QuizFormValues>,
-          `questions[${index}].options` as Path<QuizFormValues>,
-          `questions[${index}].correctAnswerIndex` as Path<QuizFormValues>,
-        )
+      values.questions.forEach((question, index) => {
+        paths.push(`questions[${index}].text` as Path<QuizFormValues>)
+        if (question.type === 'boolean') {
+          paths.push(`questions[${index}].correctAnswer` as Path<QuizFormValues>)
+        } else {
+          paths.push(
+            `questions[${index}].options` as Path<QuizFormValues>,
+            `questions[${index}].correctAnswerIndex` as Path<QuizFormValues>,
+          )
+        }
       })
     }
 

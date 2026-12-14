@@ -42,7 +42,8 @@ export function useQuiz() {
 
   const currentQuestionOptions = computed<QuestionOption[]>(() => {
     const question = currentQuestion.value
-    if (!question) return []
+    // A boolean question has no options to shuffle.
+    if (!question || question.type === 'boolean') return []
 
     const options = [...question.options]
     const quiz = currentQuiz.value

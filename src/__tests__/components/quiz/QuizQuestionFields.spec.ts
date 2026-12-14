@@ -228,4 +228,59 @@ describe('QuizQuestionFields', () => {
 
     expect(controlMatching(wrapper, /explanation[\s\S]*markdown/i)).toBeDefined()
   })
+
+  describe('question type', () => {
+    it('offers a question-type selector with the True/False option', () => {
+      const { wrapper } = mountStep()
+
+      const typeSelect = control(wrapper, 'Question type')
+      expect(typeSelect).toBeDefined()
+      expect(typeSelect!.element.tagName).toBe('SELECT')
+      expect(typeSelect!.findAll('option').map((option) => option.text())).toEqual([
+        'Single choice',
+        'True / False',
+      ])
+    })
+
+    it('switches to the True/False editor and hides the options editor', async () => {
+      const { wrapper } = mountStep()
+      expect(control(wrapper, 'Add option')).toBeDefined()
+
+      await control(wrapper, 'Question type')!.setValue('boolean')
+      await nextTick()
+
+      expect(control(wrapper, 'True')).toBeDefined()
+      expect(control(wrapper, 'False')).toBeDefined()
+      expect(control(wrapper, 'Add option')).toBeUndefined()
+      expect(control(wrapper, 'Mark option 1 as correct')).toBeUndefined()
+    })
+
+    it('stores the True/False choice as the correct answer', async () => {
+      const { wrapper, form } = mountStep()
+      await control(wrapper, 'Question type')!.setValue('boolean')
+      await nextTick()
+
+      await control(wrapper, 'False')!.setValue()
+      await nextTick()
+
+      expect(form.values.questions[0].correctAnswer).toBe(false)
+    })
+
+    it('keeps a stored boolean question in the True/False editor', async () => {
+      const { wrapper, form } = mountInForm(QuizQuestionFields, {
+        initialValues: {
+          questions: [{ type: 'boolean', text: 'Q?', correctAnswer: false }],
+        },
+        props: { questionIndex: 0, totalQuestions: 1, canRemove: false },
+      })
+      await nextTick()
+
+      expect(form.values.questions[0]?.type).toBe('boolean')
+      expect(control(wrapper, 'True')).toBeDefined()
+      expect(control(wrapper, 'False')).toBeDefined()
+      expect((control(wrapper, 'False')!.element as HTMLInputElement).checked).toBe(true)
+      expect(control(wrapper, 'Add option')).toBeUndefined()
+      expect(control(wrapper, 'Mark option 1 as correct')).toBeUndefined()
+    })
+  })
 })

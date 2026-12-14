@@ -71,6 +71,7 @@ describe('Zod validation utils', () => {
   describe('Schemas', () => {
     it('QuestionSchema should validate correct question', () => {
       const data = QuestionSchema.parse(validQuestion)
+      if (data.type === 'boolean') throw new Error('expected a single-choice question')
       expect(data.id).toBe('q-1')
       expect(data.text).toBe('What is 2+2?')
       expect(data.options).toEqual(['3', '4', '5'])
@@ -198,6 +199,51 @@ describe('Zod validation utils', () => {
 
       expect(result.success).toBe(true)
       expect(result.data?.questions[0]).not.toHaveProperty('context')
+    })
+
+    it('QuestionSchema should validate a boolean question', () => {
+      const result = QuestionSchema.safeParse({
+        type: 'boolean',
+        id: 'q-b',
+        text: 'Is the sky blue?',
+        correctAnswer: true,
+      })
+
+      expect(result.success).toBe(true)
+      if (!result.success || result.data.type !== 'boolean') {
+        throw new Error('expected a boolean question')
+      }
+      expect(result.data.correctAnswer).toBe(true)
+    })
+
+    it('QuestionSchema should reject a boolean question without a boolean correctAnswer', () => {
+      const withoutAnswer = QuestionSchema.safeParse({
+        type: 'boolean',
+        id: 'q-b',
+        text: 'Is the sky blue?',
+      })
+      const stringAnswer = QuestionSchema.safeParse({
+        type: 'boolean',
+        id: 'q-b',
+        text: 'Is the sky blue?',
+        correctAnswer: 'true',
+      })
+
+      expect(withoutAnswer.success).toBe(false)
+      expect(stringAnswer.success).toBe(false)
+    })
+
+    it('QuizSchema should validate a quiz mixing a single and a boolean question', () => {
+      const result = QuizSchema.safeParse({
+        ...validQuiz,
+        questions: [
+          validQuestion,
+          { type: 'boolean', id: 'q-b', text: 'Is the sky blue?', correctAnswer: false },
+        ],
+      })
+
+      expect(result.success).toBe(true)
+      expect(result.data?.questions).toHaveLength(2)
     })
   })
 
@@ -404,6 +450,36 @@ describe('Zod validation utils', () => {
 
       expect(result.success).toBe(false)
     })
+
+    it('should accept a boolean question without options or a correct answer index', () => {
+      const result = FormQuestionSchema.safeParse({ type: 'boolean', text: 'Q?' })
+
+      expect(result.success).toBe(true)
+    })
+
+    it('should accept a boolean question while ignoring the single-choice options', () => {
+      const result = FormQuestionSchema.safeParse({
+        type: 'boolean',
+        text: 'Q?',
+        correctAnswer: false,
+        options: ['', ''],
+        correctAnswerIndex: 0,
+      })
+
+      expect(result.success).toBe(true)
+    })
+
+    it('should reject a single-choice question without options', () => {
+      const result = FormQuestionSchema.safeParse({ text: 'Q?' })
+
+      expect(result.success).toBe(false)
+    })
+
+    it('should reject a single-choice question without a correct answer index', () => {
+      const result = FormQuestionSchema.safeParse({ text: 'Q?', options: ['A', 'B'] })
+
+      expect(result.success).toBe(false)
+    })
   })
 
   describe('QuizFormSchema', () => {
@@ -420,6 +496,15 @@ describe('Zod validation utils', () => {
 
     it('should accept a valid form', () => {
       expect(QuizFormSchema.safeParse(validForm).success).toBe(true)
+    })
+
+    it('should accept a valid form whose question is a boolean', () => {
+      const result = QuizFormSchema.safeParse({
+        ...validForm,
+        questions: [{ type: 'boolean', text: 'Is the sky blue?' }],
+      })
+
+      expect(result.success).toBe(true)
     })
 
     function messagesFor(values: unknown): string[] {

@@ -71,9 +71,9 @@ const settings = computed<SettingRow[]>(() => [
         >
           <div class="quiz-review-question-title">{{ index + 1 }}. {{ question.text }}</div>
           <MarkdownContent v-if="question.context" :source="question.context" />
-          <ul class="quiz-review-options">
+          <ul v-if="question.type !== 'boolean'" class="quiz-review-options">
             <li
-              v-for="(option, optionIndex) in question.options"
+              v-for="(option, optionIndex) in question.options ?? []"
               :key="optionIndex"
               :class="{ 'quiz-review-option-correct': optionIndex === question.correctAnswerIndex }"
             >
@@ -81,6 +81,10 @@ const settings = computed<SettingRow[]>(() => [
               <span v-if="optionIndex === question.correctAnswerIndex"> (correct)</span>
             </li>
           </ul>
+          <p v-else class="quiz-review-boolean">
+            Correct answer:
+            <strong>{{ (question.correctAnswer ?? true) ? 'True' : 'False' }}</strong>
+          </p>
         </div>
       </ItCardBody>
     </ItCard>

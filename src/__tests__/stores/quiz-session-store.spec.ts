@@ -1166,6 +1166,71 @@ describe('useQuizSessionStore', () => {
     })
   })
 
+  describe('boolean questions', () => {
+    function createBooleanQuiz(): Quiz {
+      return {
+        id: 'boolean-quiz',
+        title: 'Boolean quiz',
+        description: 'A quiz with true or false questions',
+        questions: [
+          { type: 'boolean', id: 'b1', text: 'Is the sky blue?', correctAnswer: true },
+          { type: 'boolean', id: 'b2', text: 'Is the sun cold?', correctAnswer: false },
+        ],
+      }
+    }
+
+    it('selectAnswer should record a boolean answer', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+
+      expect(store.getAnswerForQuestion('b1')).toBe(true)
+    })
+
+    it('calculateScore should count a correct boolean answer and score a wrong one as 0', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+      store.nextQuestion()
+      store.selectAnswer(true)
+
+      store.calculateScore()
+      expect(store.score).toBe(1)
+    })
+
+    it('completeQuiz should count a correct boolean answer', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+      store.nextQuestion()
+      store.selectAnswer(false)
+      store.completeQuiz()
+
+      expect(store.isCompleted).toBe(true)
+      expect(store.score).toBe(2)
+    })
+
+    it('getQuestionResults should expose a boolean answer and its correctness', () => {
+      useQuizStore().addQuiz(createBooleanQuiz())
+      const store = useQuizSessionStore()
+      store.selectQuiz('boolean-quiz')
+
+      store.selectAnswer(true)
+      store.nextQuestion()
+      store.selectAnswer(true)
+
+      const results = store.getQuestionResults
+      expect(results[0]).toMatchObject({ userAnswer: true, isCorrect: true, isSkipped: false })
+      expect(results[1]).toMatchObject({ userAnswer: true, isCorrect: false })
+    })
+  })
+
   describe('mutation survivors', () => {
     it('hasTimer should be true once a timer is set', () => {
       const store = useQuizSessionStore()

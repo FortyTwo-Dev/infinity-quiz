@@ -2,6 +2,23 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import QuizReviewStep from '../../../components/quiz/form/QuizReviewStep.vue'
 
+type SingleFormQuestion = {
+  type?: 'single'
+  text: string
+  options: string[]
+  correctAnswerIndex: number
+  context?: string
+}
+
+type BooleanFormQuestion = {
+  type: 'boolean'
+  text: string
+  correctAnswer: boolean
+  context?: string
+}
+
+type FormQuestion = SingleFormQuestion | BooleanFormQuestion
+
 type ReviewValues = {
   title: string
   description: string
@@ -14,12 +31,7 @@ type ReviewValues = {
   shuffleAnswers: boolean
   enableReviewMode: boolean
   feedbackEnabled: boolean
-  questions: Array<{
-    text: string
-    options: string[]
-    correctAnswerIndex: number
-    context?: string
-  }>
+  questions: FormQuestion[]
 }
 
 const baseValues: ReviewValues = {
@@ -226,5 +238,26 @@ describe('QuizReviewStep', () => {
     const wrapper = mountStep()
 
     expect(wrapper.find('.quiz-prose').exists()).toBe(false)
+  })
+
+  describe('boolean question', () => {
+    it('shows the correct True answer and no option list', () => {
+      const wrapper = mountStep({
+        questions: [{ type: 'boolean', text: 'Is the sky blue?', correctAnswer: true }],
+      })
+
+      const rendered = text(wrapper)
+      expect(rendered).toContain('1. Is the sky blue?')
+      expect(wrapper.find('.quiz-review-boolean').text()).toContain('Correct answer: True')
+      expect(wrapper.find('ul.quiz-review-options').exists()).toBe(false)
+    })
+
+    it('shows the correct False answer', () => {
+      const wrapper = mountStep({
+        questions: [{ type: 'boolean', text: 'Is the sun cold?', correctAnswer: false }],
+      })
+
+      expect(wrapper.find('.quiz-review-boolean').text()).toContain('Correct answer: False')
+    })
   })
 })

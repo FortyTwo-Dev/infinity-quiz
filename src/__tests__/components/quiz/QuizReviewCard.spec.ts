@@ -3,7 +3,8 @@ import { mount } from '@vue/test-utils'
 import QuizReviewCard from '../../../components/quiz/card/QuizReviewCard.vue'
 import { ItBadge } from '@/components/itheme'
 
-type Question = {
+type SingleQuestion = {
+  type?: 'single'
   id: string
   text: string
   options: string[]
@@ -11,9 +12,19 @@ type Question = {
   context?: string
 }
 
+type BooleanQuestion = {
+  type: 'boolean'
+  id: string
+  text: string
+  correctAnswer: boolean
+  context?: string
+}
+
+type Question = SingleQuestion | BooleanQuestion
+
 type QuestionResult = {
   question: Question
-  userAnswer: number | null
+  userAnswer: number | boolean | null
   isCorrect: boolean
   isSkipped: boolean
 }
@@ -187,5 +198,64 @@ describe('QuizReviewCard', () => {
     const wrapper = mountCard()
 
     expect(wrapper.find('.quiz-prose').exists()).toBe(false)
+  })
+
+  describe('boolean question', () => {
+    const booleanQuestion: BooleanQuestion = {
+      type: 'boolean',
+      id: 'question-b',
+      text: 'Is the sky blue?',
+      correctAnswer: true,
+    }
+
+    it('shows the correct answer and the given answer for a wrong boolean', () => {
+      const wrapper = mountCard({
+        question: booleanQuestion,
+        userAnswer: false,
+        isCorrect: false,
+        isSkipped: false,
+      })
+
+      const answers = wrapper.find('.quiz-review-boolean').findAll('p')
+      expect(answers.map((paragraph) => paragraph.text())).toEqual([
+        'Correct answer: True',
+        'Your answer: False',
+      ])
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Incorrect')
+      expect(wrapper.findComponent(ItBadge).props('variant')).toBe('danger')
+      expect(wrapper.attributes('data-state')).toBe('danger')
+      expect(optionRows(wrapper)).toHaveLength(0)
+    })
+
+    it('shows a correct boolean answer with its badge', () => {
+      const wrapper = mountCard({
+        question: { ...booleanQuestion, correctAnswer: false },
+        userAnswer: false,
+        isCorrect: true,
+        isSkipped: false,
+      })
+
+      const answers = wrapper.find('.quiz-review-boolean').findAll('p')
+      expect(answers.map((paragraph) => paragraph.text())).toEqual([
+        'Correct answer: False',
+        'Your answer: False',
+      ])
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Correct')
+      expect(wrapper.findComponent(ItBadge).props('variant')).toBe('success')
+    })
+
+    it('shows only the correct answer for a skipped boolean', () => {
+      const wrapper = mountCard({
+        question: booleanQuestion,
+        userAnswer: null,
+        isCorrect: false,
+        isSkipped: true,
+      })
+
+      const answers = wrapper.find('.quiz-review-boolean').findAll('p')
+      expect(answers.map((paragraph) => paragraph.text())).toEqual(['Correct answer: True'])
+      expect(wrapper.findComponent(ItBadge).text()).toBe('Skipped')
+      expect(wrapper.findComponent(ItBadge).props('variant')).toBe('warning')
+    })
   })
 })

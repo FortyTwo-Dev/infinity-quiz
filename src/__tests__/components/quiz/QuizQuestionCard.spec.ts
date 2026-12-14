@@ -3,7 +3,8 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import QuizQuestionCard from '../../../components/quiz/card/QuizQuestionCard.vue'
 import { buttonNamed } from '../../support/accessibility'
 
-type Question = {
+type SingleQuestion = {
+  type?: 'single'
   id: string
   text: string
   options: string[]
@@ -12,10 +13,21 @@ type Question = {
   context?: string
 }
 
+type BooleanQuestion = {
+  type: 'boolean'
+  id: string
+  text: string
+  correctAnswer: boolean
+  timeLimit?: number
+  context?: string
+}
+
+type Question = SingleQuestion | BooleanQuestion
+
 type CardProps = {
   question: Question
   questionOptions: { option: string; originalIndex: number }[]
-  selectedAnswer: number | null
+  selectedAnswer: number | boolean | null
   isAnswerVerified: boolean
   isCurrentQuestionVerified: boolean
   hasPreviousQuestion: boolean
@@ -26,7 +38,7 @@ type CardProps = {
   hasTimeLimit: boolean
 }
 
-const baseQuestion: Question = {
+const baseQuestion: SingleQuestion = {
   id: 'q1',
   text: 'What is 2 + 2?',
   options: ['3', '4'],
@@ -257,5 +269,61 @@ describe('QuizQuestionCard', () => {
     expect(wrapper.emitted('previous')).toHaveLength(1)
     expect(wrapper.emitted('skip')).toHaveLength(1)
     expect(wrapper.emitted('submit')).toHaveLength(1)
+  })
+
+  describe('boolean question', () => {
+    const booleanQuestion: BooleanQuestion = {
+      type: 'boolean',
+      id: 'q-b',
+      text: 'Is the sky blue?',
+      correctAnswer: true,
+    }
+
+    it('renders a True/False control instead of the option list', () => {
+      const wrapper = mountCard({ question: booleanQuestion, questionOptions: [] })
+
+      expect(radios(wrapper)).toHaveLength(2)
+      expect(radioLabels(wrapper)).toEqual(['True', 'False'])
+      const inputs = radios(wrapper).map((radio) => radio.element as HTMLInputElement)
+      expect(inputs.map((input) => input.value)).toEqual(['true', 'false'])
+      expect(inputs.map((input) => input.name)).toEqual(['q-b', 'q-b'])
+    })
+
+    it('emits the boolean when a True/False option is chosen', async () => {
+      const wrapper = mountCard({ question: booleanQuestion, questionOptions: [] })
+
+      await radios(wrapper)[0]!.setValue()
+      await radios(wrapper)[1]!.setValue()
+
+      expect(wrapper.emitted('select')).toEqual([[true], [false]])
+    })
+
+    it('marks the chosen boolean before verification', () => {
+      const wrapper = mountCard({
+        question: booleanQuestion,
+        questionOptions: [],
+        selectedAnswer: false,
+      })
+
+      expect(optionStates(wrapper)).toEqual([
+        { text: 'True', state: 'plain' },
+        { text: 'False', state: 'selected' },
+      ])
+    })
+
+    it('marks the correct value and the wrong choice once verified', () => {
+      const wrapper = mountCard({
+        question: booleanQuestion,
+        questionOptions: [],
+        selectedAnswer: false,
+        isAnswerVerified: true,
+        isCurrentQuestionVerified: true,
+      })
+
+      expect(optionStates(wrapper)).toEqual([
+        { text: 'True', state: 'correct' },
+        { text: 'False', state: 'wrong' },
+      ])
+    })
   })
 })

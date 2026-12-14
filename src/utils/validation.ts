@@ -21,7 +21,7 @@ export const QuestionContextSchema = z.preprocess(
   z.string().optional(),
 )
 
-export const QuestionSchema = z
+const SingleChoiceQuestionSchema = z
   .object({
     // Absent on data written before question types; treated as 'single'.
     type: z.literal('single').optional(),
@@ -43,6 +43,19 @@ export const QuestionSchema = z
       })
     }
   })
+
+const BooleanQuestionSchema = z.object({
+  type: z.literal('boolean'),
+  id: z.string().min(1),
+  text: z.string().min(1),
+  context: QuestionContextSchema,
+  correctAnswer: z.boolean(),
+  timeLimit: z.number().optional(),
+  shuffleAnswers: z.boolean().optional(),
+  explanation: z.string().optional(),
+})
+
+export const QuestionSchema = z.union([SingleChoiceQuestionSchema, BooleanQuestionSchema])
 
 export const QuizSchema = z.object({
   id: z.string().min(1),
@@ -73,20 +86,42 @@ export const QuizSchema = z.object({
 export const FormQuestionSchema = z
   .object({
     // Absent on data written before question types; treated as 'single'.
-    type: z.literal('single').optional(),
+    type: z.enum(['single', 'boolean']).optional(),
     id: z.string().optional(),
     text: z.string().min(1, 'Question text is required'),
     context: QuestionContextSchema,
-    options: z
-      .array(z.string().min(1, 'Option cannot be empty'))
-      .min(2, 'At least 2 options are required'),
-    correctAnswerIndex: z.number().int().nonnegative(),
+    // A boolean question may still carry the empty options of the single
+    // default; they are ignored by the per-type refinement below.
+    options: z.array(z.string()).optional(),
+    correctAnswerIndex: z.number().int().nonnegative().optional(),
+    correctAnswer: z.boolean().optional(),
     timeLimit: z.number().positive('Time limit must be positive').optional(),
     shuffleAnswers: z.boolean().optional(),
     explanation: z.string().optional(),
   })
   .superRefine((q, ctx) => {
-    if (q.correctAnswerIndex >= q.options.length) {
+    // A boolean question has no options and no index to validate.
+    if (q.type === 'boolean') return
+
+    if (!q.options || q.options.length < 2) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'At least 2 options are required',
+        path: ['options'],
+      })
+      return
+    }
+
+    if (q.options.some((option) => option.trim() === '')) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Option cannot be empty',
+        path: ['options'],
+      })
+      return
+    }
+
+    if (q.correctAnswerIndex === undefined || q.correctAnswerIndex >= q.options.length) {
       ctx.addIssue({
         code: 'custom',
         message: 'Select one of the available options',

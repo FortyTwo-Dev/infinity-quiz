@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Field, useFieldArray } from 'vee-validate'
+import { Field, useField, useFieldArray } from 'vee-validate'
 import { ItCard, ItCardBody, ItCardTitle } from '@/components/itheme'
-import { ItButton, ItCheckbox, ItField, ItInput, ItTextarea } from '@infinitylib/infinity-theme-vue'
+import {
+  ItButton,
+  ItCheckbox,
+  ItField,
+  ItInput,
+  ItOption,
+  ItSelect,
+  ItTextarea,
+} from '@infinitylib/infinity-theme-vue'
 import { PhPlus, PhTrash, PhCaretDown, PhCaretUp } from '@phosphor-icons/vue'
 import { MarkdownContent } from '../content'
 
@@ -20,6 +28,8 @@ const showAdvanced = ref(false)
 const showContextPreview = ref(false)
 
 const basePath = computed(() => `questions[${props.questionIndex}]` as const)
+
+const { value: questionType } = useField<string>(`${basePath.value}.type`)
 
 const {
   fields: optionFields,
@@ -118,7 +128,20 @@ function removeOptionAt(optionIndex: number) {
         </ItField>
       </Field>
 
-      <div class="quiz-options">
+      <Field v-slot="{ field }" :name="`${basePath}.type`">
+        <ItField label="Question type" :html-for="`question-${questionIndex}-type`">
+          <ItSelect
+            :id="`question-${questionIndex}-type`"
+            :model-value="field.value ?? 'single'"
+            @update:model-value="field.onChange"
+          >
+            <ItOption value="single" text="Single choice" />
+            <ItOption value="boolean" text="True / False" />
+          </ItSelect>
+        </ItField>
+      </Field>
+
+      <div v-if="questionType !== 'boolean'" class="quiz-options">
         <span class="quiz-options-label">Options</span>
         <Field v-slot="{ field: correctField }" :name="`${basePath}.correctAnswerIndex`">
           <div class="quiz-option-list">
@@ -166,6 +189,34 @@ function removeOptionAt(optionIndex: number) {
           <PhPlus :size="16" />
           Add option
         </ItButton>
+      </div>
+
+      <div v-else class="quiz-options">
+        <span class="quiz-options-label">Correct answer</span>
+        <Field v-slot="{ field }" :name="`${basePath}.correctAnswer`">
+          <div class="quiz-option-list">
+            <label class="quiz-option-row">
+              <input
+                type="radio"
+                class="it-radio-primary"
+                :name="`boolean-${questionIndex}`"
+                :checked="(field.value ?? true) === true"
+                @change="field.onChange(true)"
+              />
+              <span>True</span>
+            </label>
+            <label class="quiz-option-row">
+              <input
+                type="radio"
+                class="it-radio-primary"
+                :name="`boolean-${questionIndex}`"
+                :checked="(field.value ?? true) === false"
+                @change="field.onChange(false)"
+              />
+              <span>False</span>
+            </label>
+          </div>
+        </Field>
       </div>
 
       <div class="quiz-advanced">
@@ -218,7 +269,11 @@ function removeOptionAt(optionIndex: number) {
             </ItField>
           </Field>
 
-          <Field v-slot="{ field }" :name="`${basePath}.shuffleAnswers`">
+          <Field
+            v-if="questionType !== 'boolean'"
+            v-slot="{ field }"
+            :name="`${basePath}.shuffleAnswers`"
+          >
             <ItCheckbox
               :id="`question-${questionIndex}-shuffle`"
               :label="`Shuffle this question's answers`"

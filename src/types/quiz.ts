@@ -1,7 +1,7 @@
 import type { ThemeSelection } from '../constants/themes'
 
 /** The kinds of question the app can carry. */
-export type QuestionType = 'single'
+export type QuestionType = 'single' | 'boolean'
 
 /** Fields every question shares, whatever its type. */
 export interface QuestionBase {
@@ -21,10 +21,15 @@ export interface SingleChoiceQuestion extends QuestionBase {
   correctAnswerIndex: number
 }
 
-export type Question = SingleChoiceQuestion
+export interface BooleanQuestion extends QuestionBase {
+  type: 'boolean'
+  correctAnswer: boolean
+}
+
+export type Question = SingleChoiceQuestion | BooleanQuestion
 
 /** A stored answer. It widens as the question types are added. */
-export type AnswerValue = number | null
+export type AnswerValue = number | boolean | null
 
 export interface Quiz {
   id: string

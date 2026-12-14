@@ -6,22 +6,29 @@ export function getQuestionType(question: Question): QuestionType {
 }
 
 /** Whether an answer has been given for the question. */
-export function hasAnswer(_question: Question, answer: AnswerValue): answer is number {
-  return answer !== null && answer !== undefined
+export function hasAnswer(question: Question, answer: AnswerValue): boolean {
+  if (question.type === 'boolean') return typeof answer === 'boolean'
+  return typeof answer === 'number'
 }
 
 /** Whether the answer is the correct one for the question. */
 export function isAnswerCorrect(question: Question, answer: AnswerValue): boolean {
-  return hasAnswer(question, answer) && answer === question.correctAnswerIndex
+  if (question.type === 'boolean') {
+    return typeof answer === 'boolean' && answer === question.correctAnswer
+  }
+  return typeof answer === 'number' && answer === question.correctAnswerIndex
 }
 
 /** The correct answer, formatted for display. */
 export function formatCorrectAnswer(question: Question): string {
+  if (question.type === 'boolean') return question.correctAnswer ? 'True' : 'False'
   return question.options[question.correctAnswerIndex] ?? ''
 }
 
 /** The given answer, formatted for display. */
 export function formatGivenAnswer(question: Question, answer: AnswerValue): string {
-  if (!hasAnswer(question, answer)) return ''
-  return question.options[answer] ?? ''
+  if (question.type === 'boolean') {
+    return typeof answer === 'boolean' ? (answer ? 'True' : 'False') : ''
+  }
+  return typeof answer === 'number' ? (question.options[answer] ?? '') : ''
 }

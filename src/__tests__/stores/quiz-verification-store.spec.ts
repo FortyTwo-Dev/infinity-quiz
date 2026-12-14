@@ -29,6 +29,66 @@ describe('useQuizVerificationStore', () => {
     setupTestPinia()
   })
 
+  describe('boolean answers', () => {
+    function verifyBoolean(
+      answer: boolean,
+      options: { correctAnswer?: boolean; feedbackEnabled?: boolean } = {},
+    ) {
+      const sessionStore = useQuizSessionStore()
+      const verificationStore = useQuizVerificationStore()
+
+      sessionStore.$patch({
+        currentQuizId: 'test-quiz',
+        currentQuestionIndex: 0,
+        selectedAnswers: { b1: answer },
+        verifiedQuestions: {},
+        shuffledQuiz: {
+          ...createTestQuiz([
+            {
+              type: 'boolean',
+              id: 'b1',
+              text: 'Is the sky blue?',
+              correctAnswer: options.correctAnswer ?? true,
+            },
+          ]),
+          feedbackEnabled: options.feedbackEnabled ?? false,
+        },
+      })
+
+      const result = verificationStore.verifyAnswer()
+      return { result, verificationStore, sessionStore }
+    }
+
+    it('should mark a correct boolean answer verified and correct', () => {
+      const { result, verificationStore, sessionStore } = verifyBoolean(true)
+
+      expect(result).toBe(true)
+      expect(verificationStore.isAnswerVerified).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(true)
+      expect(sessionStore.verifiedQuestions['b1']).toBe(true)
+    })
+
+    it('should report an incorrect boolean answer as verified and wrong', () => {
+      const { result, verificationStore } = verifyBoolean(false)
+
+      expect(result).toBe(false)
+      expect(verificationStore.isAnswerVerified).toBe(true)
+      expect(verificationStore.verifiedAnswerCorrect).toBe(false)
+    })
+
+    it('should show feedback for a verified boolean answer when feedback is enabled', () => {
+      const { verificationStore } = verifyBoolean(false, { feedbackEnabled: true })
+
+      expect(verificationStore.shouldShowFeedback).toBe(true)
+    })
+
+    it('should hide feedback for a verified boolean answer when feedback is disabled', () => {
+      const { verificationStore } = verifyBoolean(false, { feedbackEnabled: false })
+
+      expect(verificationStore.shouldShowFeedback).toBe(false)
+    })
+  })
+
   describe('derived state', () => {
     it('should report no current question as not verified', () => {
       const store = useQuizVerificationStore()

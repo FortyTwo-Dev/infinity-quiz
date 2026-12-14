@@ -94,3 +94,69 @@ describe('formatGivenAnswer', () => {
     expect(formatGivenAnswer(question, -1)).toBe('')
   })
 })
+
+/** A boolean question carrying only the fields the helpers read. */
+function booleanQuestion(overrides: { correctAnswer?: boolean } = {}) {
+  return {
+    type: 'boolean' as const,
+    id: 'boolean-1',
+    text: 'Is the sky blue?',
+    correctAnswer: overrides.correctAnswer ?? true,
+  }
+}
+
+describe('boolean questions', () => {
+  it('should report the boolean type', () => {
+    expect(getQuestionType(booleanQuestion())).toBe('boolean')
+  })
+
+  it('should accept true and false as answers', () => {
+    const question = booleanQuestion()
+
+    expect(hasAnswer(question, true)).toBe(true)
+    expect(hasAnswer(question, false)).toBe(true)
+  })
+
+  it('should reject a missing answer or another type', () => {
+    const question = booleanQuestion()
+
+    expect(hasAnswer(question, null)).toBe(false)
+    expect(hasAnswer(question, 0)).toBe(false)
+  })
+
+  it('should be correct when the boolean matches the correct answer', () => {
+    expect(isAnswerCorrect(booleanQuestion({ correctAnswer: true }), true)).toBe(true)
+    expect(isAnswerCorrect(booleanQuestion({ correctAnswer: false }), false)).toBe(true)
+  })
+
+  it('should be wrong when the boolean is the other value', () => {
+    expect(isAnswerCorrect(booleanQuestion({ correctAnswer: true }), false)).toBe(false)
+    expect(isAnswerCorrect(booleanQuestion({ correctAnswer: false }), true)).toBe(false)
+  })
+
+  it('should be wrong when there is no answer or another type', () => {
+    const question = booleanQuestion()
+
+    expect(isAnswerCorrect(question, null)).toBe(false)
+    expect(isAnswerCorrect(question, 1)).toBe(false)
+  })
+
+  it('should format the correct answer as True or False', () => {
+    expect(formatCorrectAnswer(booleanQuestion({ correctAnswer: true }))).toBe('True')
+    expect(formatCorrectAnswer(booleanQuestion({ correctAnswer: false }))).toBe('False')
+  })
+
+  it('should format a boolean answer as True or False', () => {
+    const question = booleanQuestion()
+
+    expect(formatGivenAnswer(question, true)).toBe('True')
+    expect(formatGivenAnswer(question, false)).toBe('False')
+  })
+
+  it('should format a missing or cross-type answer as an empty string', () => {
+    const question = booleanQuestion()
+
+    expect(formatGivenAnswer(question, null)).toBe('')
+    expect(formatGivenAnswer(question, 1)).toBe('')
+  })
+})
