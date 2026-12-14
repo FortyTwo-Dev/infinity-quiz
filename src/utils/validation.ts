@@ -30,7 +30,7 @@ const SingleChoiceQuestionSchema = z
     context: QuestionContextSchema,
     options: z.array(z.string().min(1)).min(2),
     correctAnswerIndex: z.number().int().nonnegative(),
-    timeLimit: z.number().optional(),
+    timeLimit: z.number().positive().optional(),
     shuffleAnswers: z.boolean().optional(),
     explanation: z.string().optional(),
   })
@@ -50,7 +50,7 @@ const BooleanQuestionSchema = z.object({
   text: z.string().min(1),
   context: QuestionContextSchema,
   correctAnswer: z.boolean(),
-  timeLimit: z.number().optional(),
+  timeLimit: z.number().positive().optional(),
   shuffleAnswers: z.boolean().optional(),
   explanation: z.string().optional(),
 })
@@ -63,7 +63,7 @@ const MultipleChoiceQuestionSchema = z
     context: QuestionContextSchema,
     options: z.array(z.string().min(1)).min(2),
     correctAnswerIndices: z.array(z.number().int().nonnegative()).min(1),
-    timeLimit: z.number().optional(),
+    timeLimit: z.number().positive().optional(),
     shuffleAnswers: z.boolean().optional(),
     explanation: z.string().optional(),
   })
@@ -90,24 +90,40 @@ export const QuestionSchema = z.union([
   MultipleChoiceQuestionSchema,
 ])
 
-export const QuizSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1),
-  description: z.string().min(1),
-  questions: z.array(QuestionSchema).min(1),
-  timeLimit: z.number().optional(),
-  shuffleQuestions: z.boolean().optional(),
-  shuffleAnswers: z.boolean().optional(),
-  maxSkips: z.number().optional(),
-  enableReviewMode: z.boolean().optional(),
-  feedbackEnabled: z.boolean().optional(),
-  multipleScoring: z.enum(['strict', 'partial']).optional(),
-  category: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  // Storage and imports carry names written by the daisyUI build; an
-  // unrecognised value resets the theme instead of rejecting the quiz.
-  theme: z.preprocess(normalizeQuizTheme, ThemeSelectionSchema.optional()),
-})
+export const QuizSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    description: z.string().min(1),
+    questions: z.array(QuestionSchema).min(1),
+    timeLimit: z.number().positive().optional(),
+    shuffleQuestions: z.boolean().optional(),
+    shuffleAnswers: z.boolean().optional(),
+    maxSkips: z.number().int().nonnegative().optional(),
+    enableReviewMode: z.boolean().optional(),
+    feedbackEnabled: z.boolean().optional(),
+    multipleScoring: z.enum(['strict', 'partial']).optional(),
+    category: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    // Storage and imports carry names written by the daisyUI build; an
+    // unrecognised value resets the theme instead of rejecting the quiz.
+    theme: z.preprocess(normalizeQuizTheme, ThemeSelectionSchema.optional()),
+  })
+  .superRefine((quiz, ctx) => {
+    // Answers, skips and verifications are keyed by question id: duplicates
+    // would make two questions share one entry.
+    const seen = new Set<string>()
+    quiz.questions.forEach((question, index) => {
+      if (seen.has(question.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Question ids must be unique within a quiz',
+          path: ['questions', index, 'id'],
+        })
+      }
+      seen.add(question.id)
+    })
+  })
 
 // ============================================================================
 // Persisted state schemas
