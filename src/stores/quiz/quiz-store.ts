@@ -2,8 +2,10 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import type { Quiz } from '../../types/quiz'
-import { parseAndValidateQuizJSON } from '../../utils/validation'
+import { parseAndValidateQuizJSON, QuizSchema } from '../../utils/validation'
+import { quarantineStorage, safeStorage } from '../../utils/persistence'
 import { STORAGE_KEYS } from '../../constants'
+import { useNotificationStore } from '../notification-store'
 
 export const useQuizStore = defineStore(
   'quiz',
@@ -67,13 +69,26 @@ export const useQuizStore = defineStore(
         ...originalQuiz,
         id: `${originalQuiz.id}-copy-${uuidv4()}`,
         title: `${originalQuiz.title} (Copy)`,
+        // A copy must not share nested arrays with its original.
+        tags: originalQuiz.tags ? [...originalQuiz.tags] : undefined,
       }
 
-      // Deep copy questions with new IDs
-      duplicatedQuiz.questions = originalQuiz.questions.map((q) => ({
-        ...q,
-        id: `${q.id}-copy-${uuidv4()}`,
-      }))
+      // Deep copy questions with new IDs and independent arrays.
+      duplicatedQuiz.questions = originalQuiz.questions.map((question) => {
+        const questionId = `${question.id}-copy-${uuidv4()}`
+        if (question.type === 'multiple') {
+          return {
+            ...question,
+            id: questionId,
+            options: [...question.options],
+            correctAnswerIndices: [...question.correctAnswerIndices],
+          }
+        }
+        if (question.type === 'boolean') {
+          return { ...question, id: questionId }
+        }
+        return { ...question, id: questionId, options: [...question.options] }
+      })
 
       quizzes.value.push(duplicatedQuiz)
       return duplicatedQuiz
@@ -121,6 +136,43 @@ export const useQuizStore = defineStore(
       return true
     }
 
+    /**
+     * Validate the rehydrated catalogue before a screen trusts it. An invalid
+     * entry is dropped and the raw payload is quarantined; the readable quizzes
+     * are kept.
+     */
+    const rehydrate = () => {
+      const raw = safeStorage.getItem(STORAGE_KEYS.quizzes)
+
+      if (!Array.isArray(quizzes.value)) {
+        quarantineStorage(STORAGE_KEYS.quizzes, raw)
+        quizzes.value = []
+        useNotificationStore().addNotification(
+          'The stored quiz catalogue could not be read and was reset.',
+          'error',
+        )
+        return
+      }
+
+      const valid: Quiz[] = []
+      let rejected = false
+      for (const candidate of quizzes.value) {
+        const result = QuizSchema.safeParse(candidate)
+        if (result.success) valid.push(result.data)
+        else rejected = true
+      }
+
+      if (rejected) {
+        quarantineStorage(STORAGE_KEYS.quizzes, raw)
+        useNotificationStore().addNotification(
+          'Some stored quizzes could not be read and were skipped.',
+          'error',
+        )
+      }
+
+      quizzes.value = valid
+    }
+
     return {
       // State
       quizzes,
@@ -132,7 +184,7 @@ export const useQuizStore = defineStore(
       searchQuizzes,
 
       // Actions
-
+      rehydrate,
       addQuiz,
       updateQuiz,
       deleteQuiz,
@@ -147,6 +199,8 @@ export const useQuizStore = defineStore(
     persist: {
       key: STORAGE_KEYS.quizzes,
       pick: ['quizzes'],
+      storage: safeStorage,
+      afterHydrate: ({ store }) => (store as unknown as { rehydrate: () => void }).rehydrate(),
     },
   },
 )

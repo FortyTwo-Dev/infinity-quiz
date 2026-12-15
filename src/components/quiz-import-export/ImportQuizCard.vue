@@ -4,6 +4,7 @@ import { PhUpload, PhTrash } from '@phosphor-icons/vue'
 import { ItAlert, ItCard, ItCardBody, ItCardTitle, ItFileInput } from '@/components/itheme'
 import { ItButton, ItTextarea } from '@infinitylib/infinity-theme-vue'
 import { useQuizImportExport } from '@/composables'
+import { IMPORT_LIMITS } from '@/constants'
 
 const { state, validateJSON, clearMessages, importFromJson, importFile } = useQuizImportExport()
 
@@ -24,6 +25,7 @@ function handleClearText() {
 
 const previewText = computed(() => {
   if (!state.value.jsonData) return 'Paste your JSON here…'
+  if (state.value.jsonData.length > IMPORT_LIMITS.bytes) return 'Document too large to import'
   try {
     const parsed = JSON.parse(state.value.jsonData)
     return Array.isArray(parsed)

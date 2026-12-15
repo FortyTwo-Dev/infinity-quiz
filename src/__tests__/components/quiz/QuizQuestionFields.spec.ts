@@ -2,6 +2,7 @@ import { normalize } from '../../support/accessibility'
 import { describe, it, expect } from 'vitest'
 import { nextTick } from 'vue'
 import QuizQuestionFields from '../../../components/quiz/form/QuizQuestionFields.vue'
+import { FormQuestionSchema } from '../../../utils/validation'
 import {
   control,
   controlMatching,
@@ -384,6 +385,90 @@ describe('QuizQuestionFields', () => {
         await nextTick()
 
         expect(form.values.questions[0]?.options).toEqual(['2', '3', '4'])
+        expect(form.values.questions[0]?.correctAnswerIndices).toEqual([0])
+      })
+    })
+
+    describe('removing an option keeps the correct answer', () => {
+      function mountSingle(options: string[], correctAnswerIndex: number) {
+        return mountInForm(QuizQuestionFields, {
+          initialValues: {
+            questions: [{ type: 'single', text: 'Q?', options, correctAnswerIndex }],
+          },
+          props: { questionIndex: 0, totalQuestions: 1, canRemove: false },
+        })
+      }
+
+      function mountMultiple(options: string[], correctAnswerIndices: number[]) {
+        return mountInForm(QuizQuestionFields, {
+          initialValues: {
+            questions: [{ type: 'multiple', text: 'Which?', options, correctAnswerIndices }],
+          },
+          props: { questionIndex: 0, totalQuestions: 1, canRemove: false },
+        })
+      }
+
+      async function removeOption(wrapper: Wrapper, optionNumber: number) {
+        await control(wrapper, `Remove option ${optionNumber}`)!.trigger('click')
+        await nextTick()
+      }
+
+      it('decrements a single correct answer when an earlier option is removed', async () => {
+        const { wrapper, form } = mountSingle(['A', 'B', 'C'], 2)
+
+        await removeOption(wrapper, 1)
+
+        expect(form.values.questions[0]?.options).toEqual(['B', 'C'])
+        expect(form.values.questions[0]?.correctAnswerIndex).toBe(1)
+      })
+
+      it('leaves a single correct answer unchanged when a later option is removed', async () => {
+        const { wrapper, form } = mountSingle(['A', 'B', 'C'], 0)
+
+        await removeOption(wrapper, 3)
+
+        expect(form.values.questions[0]?.options).toEqual(['A', 'B'])
+        expect(form.values.questions[0]?.correctAnswerIndex).toBe(0)
+      })
+
+      it('leaves no correct single answer when the correct option itself is removed', async () => {
+        const { wrapper, form } = mountSingle(['A', 'B', 'C'], 1)
+
+        await removeOption(wrapper, 2)
+
+        expect(form.values.questions[0]?.options).toEqual(['A', 'C'])
+
+        const parsed = FormQuestionSchema.safeParse(form.values.questions[0])
+        expect(parsed.success).toBe(false)
+        expect(parsed.error?.issues.map((issue) => issue.message)).toContain(
+          'Select one of the available options',
+        )
+      })
+
+      it('drops a removed correct index from a multiple answer', async () => {
+        const { wrapper, form } = mountMultiple(['2', '3', '4'], [0, 1])
+
+        await removeOption(wrapper, 1)
+
+        expect(form.values.questions[0]?.options).toEqual(['3', '4'])
+        expect(form.values.questions[0]?.correctAnswerIndices).toEqual([0])
+      })
+
+      it('decrements every later multiple index when an earlier option is removed', async () => {
+        const { wrapper, form } = mountMultiple(['2', '3', '4'], [1, 2])
+
+        await removeOption(wrapper, 1)
+
+        expect(form.values.questions[0]?.options).toEqual(['3', '4'])
+        expect(form.values.questions[0]?.correctAnswerIndices).toEqual([0, 1])
+      })
+
+      it('leaves earlier multiple indices unchanged when a later option is removed', async () => {
+        const { wrapper, form } = mountMultiple(['2', '3', '4'], [0])
+
+        await removeOption(wrapper, 3)
+
+        expect(form.values.questions[0]?.options).toEqual(['2', '3'])
         expect(form.values.questions[0]?.correctAnswerIndices).toEqual([0])
       })
     })

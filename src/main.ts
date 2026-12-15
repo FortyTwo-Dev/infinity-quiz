@@ -4,10 +4,11 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 
 import App from './App.vue'
 import router from './router'
-import { useThemeStore, useAccessibilityStore } from './stores'
+import { useThemeStore, useAccessibilityStore, useNotificationStore } from './stores'
 import { STORAGE_KEYS } from './constants'
 import { migrateQuizCatalogue, migrateThemeStorage } from './utils/theme'
 import { migrateQuestionTypes, migrateSessionQuestionTypes } from './utils/quiz-migration'
+import { setStorageErrorHandler } from './utils/persistence'
 
 // Import styles: the cascade order comes first (index.html), then the theme
 // package, then the application's brand layer.
@@ -54,6 +55,14 @@ pinia.use(piniaPluginPersistedstate)
 
 app.use(pinia)
 app.use(router)
+
+// A full or denied storage must be visible, not silently swallowed.
+setStorageErrorHandler(() => {
+  useNotificationStore().addNotification(
+    'Storage is full; the last change may not be saved.',
+    'error',
+  )
+})
 
 useThemeStore().rehydrate()
 useAccessibilityStore().rehydrate()

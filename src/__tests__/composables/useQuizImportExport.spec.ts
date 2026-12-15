@@ -98,6 +98,17 @@ describe('useQuizImportExport', () => {
 
       expect(state.value.error).toBeNull()
     })
+
+    it('should clear a previous error and report success', () => {
+      const { importFromJson, state } = useQuizImportExport()
+
+      state.value.error = 'stale error'
+      const success = importFromJson(JSON.stringify(validQuiz))
+
+      expect(success).toBe(true)
+      expect(state.value.error).toBeNull()
+      expect(state.value.successMessage).toBe('Quiz imported successfully')
+    })
   })
 
   describe('exportSingleQuiz', () => {
@@ -382,6 +393,117 @@ describe('useQuizImportExport', () => {
     it('should return false for malformed JSON', () => {
       const { validateJSON } = useQuizImportExport()
       expect(validateJSON('not json')).toBe(false)
+    })
+  })
+
+  describe('resource limits', () => {
+    const documentByteLimit = 10 * 1024 * 1024
+
+    /**
+     * A structurally valid quiz padded with trailing whitespace up to exactly
+     * the byte bound. `JSON.parse` accepts the trailing spaces.
+     */
+    function boundedDocument(): string {
+      const document = JSON.stringify(validQuiz)
+      const padded = document + ' '.repeat(documentByteLimit - document.length)
+
+      expect(padded).toHaveLength(documentByteLimit)
+      return padded
+    }
+
+    const atBound = boundedDocument()
+
+    /** A structurally valid quiz whose serialized size exceeds the byte bound. */
+    function oversizedDocument(): string {
+      const document = JSON.stringify({
+        ...validQuiz,
+        padding: 'x'.repeat(documentByteLimit),
+      })
+
+      expect(document.length).toBeGreaterThan(documentByteLimit)
+      return document
+    }
+
+    it('rejects an oversized document without changing the catalogue', () => {
+      const quizStore = useQuizStore()
+      quizStore.addQuiz({ ...validQuiz, id: 'existing-quiz' })
+      const { importFromJson, state } = useQuizImportExport()
+
+      const success = importFromJson(oversizedDocument())
+
+      expect(success).toBe(false)
+      expect(state.value.error).not.toBeNull()
+      expect(quizStore.quizzes.map((quiz) => quiz.id)).toEqual(['existing-quiz'])
+    })
+
+    it('names the oversized document error', () => {
+      const { importFromJson, state } = useQuizImportExport()
+
+      const success = importFromJson(oversizedDocument())
+
+      expect(success).toBe(false)
+      expect(state.value.error).toBe('This document is too large to import')
+    })
+
+    it('imports a document of exactly the byte bound', () => {
+      const quizStore = useQuizStore()
+      const { importFromJson, state } = useQuizImportExport()
+
+      const success = importFromJson(atBound)
+
+      expect(success).toBe(true)
+      expect(state.value.error).toBeNull()
+      expect(quizStore.quizzes.map((quiz) => quiz.id)).toEqual(['quiz-1'])
+    })
+
+    it('validateJSON accepts a document of exactly the byte bound', () => {
+      const { validateJSON } = useQuizImportExport()
+
+      expect(validateJSON(atBound)).toBe(true)
+    })
+
+    it('reads and imports a file of exactly the byte bound', async () => {
+      const quizStore = useQuizStore()
+      const { importFile, state } = useQuizImportExport()
+      const text = vi.fn<() => Promise<string>>().mockResolvedValue(atBound)
+      const file = { size: documentByteLimit, text } as unknown as File
+
+      const success = await importFile(file)
+
+      expect(text).toHaveBeenCalledTimes(1)
+      expect(success).toBe(true)
+      expect(state.value.error).toBeNull()
+      expect(quizStore.quizzes).toHaveLength(1)
+    })
+
+    it('rejects an oversized file before reading it', async () => {
+      const { importFile, state } = useQuizImportExport()
+      const text = vi.fn<() => Promise<string>>()
+      const file = { size: documentByteLimit + 1, text } as unknown as File
+
+      const success = await importFile(file)
+
+      expect(success).toBe(false)
+      expect(text).not.toHaveBeenCalled()
+      expect(state.value.error).not.toBeNull()
+    })
+
+    it('names the oversized file error', async () => {
+      const { importFile, state } = useQuizImportExport()
+      const text = vi.fn<() => Promise<string>>()
+      const file = { size: documentByteLimit + 1, text } as unknown as File
+
+      const success = await importFile(file)
+
+      expect(success).toBe(false)
+      expect(text).not.toHaveBeenCalled()
+      expect(state.value.error).toBe('This file is too large to import')
+    })
+
+    it('validateJSON rejects an oversized document', () => {
+      const { validateJSON } = useQuizImportExport()
+
+      expect(validateJSON(oversizedDocument())).toBe(false)
     })
   })
 

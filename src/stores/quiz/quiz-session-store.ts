@@ -5,7 +5,10 @@ import { useQuizHistoryStore } from './quiz-history-store'
 import { isPassed } from '../../utils/score'
 import { shuffle } from '../../utils/array-utils'
 import { getQuestionScore, isAnswerCorrect } from '../../utils/answer'
+import { SessionSchema } from '../../utils/validation'
+import { quarantineStorage, safeStorage } from '../../utils/persistence'
 import { STORAGE_KEYS } from '../../constants'
+import { useNotificationStore } from '../notification-store'
 import type { AnswerValue, Quiz, QuestionResult } from '../../types/quiz'
 
 export const useQuizSessionStore = defineStore(
@@ -79,13 +82,14 @@ export const useQuizSessionStore = defineStore(
 
     const canSkip = computed(() => {
       const quiz = currentQuiz.value
-      if (!quiz?.maxSkips) return true
+      // Absent means unlimited; 0 is a real limit that forbids skipping.
+      if (quiz?.maxSkips === undefined) return true
       return skippedCount.value < quiz.maxSkips
     })
 
     const remainingSkips = computed(() => {
       const quiz = currentQuiz.value
-      if (!quiz?.maxSkips) return null
+      if (quiz?.maxSkips === undefined) return null
       return quiz.maxSkips - skippedCount.value
     })
 
@@ -235,7 +239,10 @@ export const useQuizSessionStore = defineStore(
       }
 
       const quiz = shuffledQuiz.value ?? originalQuiz
-      const timeLimit = quiz.timeLimit ?? quiz.questions[0]?.timeLimit
+      // One precedence rule at start and restart: the question timer wins,
+      // the global timer is the fallback (docs/quiz-format.md).
+      const timeLimit = quiz.questions[0]?.timeLimit ?? quiz.timeLimit
+      // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: zero and negative limits are rejected by the schema.
       if (timeLimit !== undefined && timeLimit > 0) {
         startTimer(timeLimit)
       }
@@ -271,9 +278,9 @@ export const useQuizSessionStore = defineStore(
       }
     }
 
-    const calculateScore = () => {
+    const calculateScore = (): number | null => {
       const quiz = currentQuiz.value
-      if (!quiz) return
+      if (!quiz) return null
 
       const scoring = quiz.multipleScoring ?? 'strict'
       let newScore = 0
@@ -282,6 +289,7 @@ export const useQuizSessionStore = defineStore(
       }
       // Keep the score readable when a multiple question earns a fraction.
       score.value = Math.round(newScore * 100) / 100
+      return newScore
     }
 
     const moveToQuestion = (index: number) => {
@@ -323,14 +331,19 @@ export const useQuizSessionStore = defineStore(
     }
 
     const completeQuiz = () => {
+      // Completion is reachable from finish, skip, verification and timer
+      // expiry: recording twice would inflate every statistic.
+      if (isCompleted.value) return
+
       clearTimer()
-      calculateScore()
+      const exactScore = calculateScore()
       isCompleted.value = true
 
       const historyStore = useQuizHistoryStore()
       const quiz = currentQuiz.value
       if (quiz) {
-        const passed = isPassed(score.value, quiz.questions.length)
+        // The displayed score is rounded; the pass threshold reads the exact sum.
+        const passed = isPassed(exactScore ?? 0, quiz.questions.length)
         historyStore.addResult(quiz.id, score.value, quiz.questions.length, passed)
       }
     }
@@ -392,6 +405,58 @@ export const useQuizSessionStore = defineStore(
       return selectedAnswers.value[questionId] ?? null
     }
 
+    /**
+     * Validate the rehydrated attempt before the play screen trusts it. A
+     * malformed payload starts a fresh attempt instead of breaking the screen;
+     * the raw payload is quarantined first.
+     */
+    const rehydrate = () => {
+      const raw = safeStorage.getItem(STORAGE_KEYS.session)
+      const result = SessionSchema.safeParse({
+        currentQuizId: currentQuizId.value,
+        currentQuestionIndex: currentQuestionIndex.value,
+        selectedAnswers: selectedAnswers.value,
+        skippedQuestions: skippedQuestions.value,
+        verifiedQuestions: verifiedQuestions.value,
+        score: score.value,
+        isCompleted: isCompleted.value,
+        shuffledQuiz: shuffledQuiz.value,
+        quizSeed: quizSeed.value,
+        timeLeft: timeLeft.value,
+      })
+
+      if (!result.success) {
+        quarantineStorage(STORAGE_KEYS.session, raw)
+        clearTimer()
+        currentQuizId.value = null
+        currentQuestionIndex.value = 0
+        selectedAnswers.value = {}
+        skippedQuestions.value = {}
+        verifiedQuestions.value = {}
+        score.value = 0
+        isCompleted.value = false
+        shuffledQuiz.value = null
+        quizSeed.value = null
+        timeLeft.value = null
+        useNotificationStore().addNotification(
+          'The stored attempt could not be restored; a new attempt starts.',
+          'error',
+        )
+        return
+      }
+
+      currentQuizId.value = result.data.currentQuizId
+      currentQuestionIndex.value = result.data.currentQuestionIndex
+      selectedAnswers.value = result.data.selectedAnswers
+      skippedQuestions.value = result.data.skippedQuestions
+      verifiedQuestions.value = result.data.verifiedQuestions
+      score.value = result.data.score
+      isCompleted.value = result.data.isCompleted
+      shuffledQuiz.value = result.data.shuffledQuiz
+      quizSeed.value = result.data.quizSeed
+      timeLeft.value = result.data.timeLeft
+    }
+
     return {
       // State
       currentQuizId,
@@ -424,6 +489,7 @@ export const useQuizSessionStore = defineStore(
       getQuestionResults,
 
       // Actions
+      rehydrate,
       clearTimer,
       startTimer,
       resumeTimer,
@@ -457,6 +523,8 @@ export const useQuizSessionStore = defineStore(
         'quizSeed',
         'timeLeft',
       ],
+      storage: safeStorage,
+      afterHydrate: ({ store }) => (store as unknown as { rehydrate: () => void }).rehydrate(),
     },
   },
 )

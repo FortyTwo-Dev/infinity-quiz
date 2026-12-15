@@ -134,6 +134,29 @@ describe('useQuizStore', () => {
       expect(store.searchQuizzes('science')).toHaveLength(1)
       expect(store.searchQuizzes('science')[0]?.description).toBe('A quiz about science')
     })
+
+    it('searchQuizzes should match a tag among several', () => {
+      const store = useQuizStore()
+      store.addQuiz({
+        id: 'tagged-quiz',
+        title: 'Tagged Quiz',
+        description: 'Nothing else matches',
+        tags: ['beginner', 'easy'],
+        questions: [],
+      })
+      store.addQuiz({
+        id: 'other-quiz',
+        title: 'Other Quiz',
+        description: 'Nothing else matches',
+        tags: ['advanced'],
+        questions: [],
+      })
+
+      const results = store.searchQuizzes('easy')
+
+      expect(results).toHaveLength(1)
+      expect(results[0]?.id).toBe('tagged-quiz')
+    })
   })
 
   describe('actions', () => {
@@ -405,5 +428,23 @@ describe('useQuizStore', () => {
       expect(success).toBe(false)
       expect(store.quizzes).toHaveLength(0)
     })
+
+    it.each(['null', '[]'])(
+      'importQuizzes should reject %s and leave the catalogue unchanged',
+      (payload) => {
+        const store = useQuizStore()
+        store.addQuiz({
+          id: 'existing-quiz',
+          title: 'Existing',
+          description: 'Existing',
+          questions: [],
+        })
+
+        const success = store.importQuizzes(payload)
+
+        expect(success).toBe(false)
+        expect(store.quizzes.map((quiz) => quiz.id)).toEqual(['existing-quiz'])
+      },
+    )
   })
 })

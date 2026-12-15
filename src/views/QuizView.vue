@@ -19,7 +19,7 @@ const {
   hasPreviousQuestion,
   timeLeft,
   hasTimer,
-  canSkip,
+  canSkipCurrentQuestion,
   remainingSkips,
   hasFeedbackEnabled,
   getCurrentQuestionTimeLimit,
@@ -85,7 +85,7 @@ watch(
       :is-current-question-verified="isCurrentQuestionVerified"
       :has-previous-question="hasPreviousQuestion"
       :has-next-question="hasNextQuestion"
-      :can-skip="canSkip"
+      :can-skip="canSkipCurrentQuestion"
       :remaining-skips="remainingSkips"
       :has-feedback-enabled="hasFeedbackEnabled"
       :has-time-limit="currentQuestion.timeLimit !== undefined"

@@ -765,5 +765,17 @@ describe('Zod validation utils', () => {
     it('should reject a non-positive timeLimit with its message', () => {
       expect(messagesFor({ ...validForm, timeLimit: 0 })).toContain('Time limit must be positive')
     })
+
+    it('should accept a tag of 50 000 characters', () => {
+      const result = QuizFormSchema.safeParse({ ...validForm, tags: ['t'.repeat(50_000)] })
+
+      expect(result.success).toBe(true)
+    })
+
+    it('should reject a tag of 50 001 characters', () => {
+      const result = QuizFormSchema.safeParse({ ...validForm, tags: ['t'.repeat(50_001)] })
+
+      expect(result.success).toBe(false)
+    })
   })
 })

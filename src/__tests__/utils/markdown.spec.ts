@@ -143,6 +143,55 @@ describe('renderMarkdown', () => {
     expect(renderMarkdown('')).toBe('')
   })
 
+  describe('raw anchors', () => {
+    /** The tokens of a `rel` attribute, the unit that decides opener safety. */
+    function relTokens(link: HTMLAnchorElement): string[] {
+      return (link.getAttribute('rel') ?? '').split(/\s+/).filter(Boolean)
+    }
+
+    it('neutralises a raw anchor that asks to keep the opener', () => {
+      const [link] = links(
+        renderMarkdown('<a href="https://example.com" target="_blank" rel="opener">raw opener</a>'),
+      )
+      if (!link) throw new Error('the hostile raw anchor was dropped instead of sanitised')
+
+      expect(link.getAttribute('href')).toBe('https://example.com')
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(relTokens(link)).toContain('noopener')
+      expect(relTokens(link)).toContain('noreferrer')
+      expect(relTokens(link)).not.toContain('opener')
+      expect(link.textContent).toBe('raw opener')
+    })
+
+    it('forces a raw anchor with target="_self" to open in a new tab', () => {
+      const [link] = links(
+        renderMarkdown('<a href="https://example.com" target="_self">self target</a>'),
+      )
+      if (!link) throw new Error('the raw anchor was dropped')
+
+      expect(link.getAttribute('target')).toBe('_blank')
+    })
+
+    it('drops the href of a raw javascript: anchor', () => {
+      const html = renderMarkdown('<a href="javascript:alert(1)">raw click</a>')
+
+      expect(links(html).map((link) => link.getAttribute('href') ?? '')).not.toContain(
+        'javascript:alert(1)',
+      )
+      expect(links(html).every((link) => !link.hasAttribute('href'))).toBe(true)
+    })
+
+    it('drops the href of a data: markdown link', () => {
+      const html = renderMarkdown(
+        '[raw click](data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==)',
+      )
+
+      for (const link of links(html)) {
+        expect(link.getAttribute('href') ?? '').not.toMatch(/^data:/i)
+      }
+    })
+  })
+
   it('labels a fenced block with its language', () => {
     const code = codeOf(renderMarkdown('```js\nconst a = 1\n```'))
 
@@ -190,5 +239,37 @@ describe('renderMarkdown', () => {
     for (const attribute of Array.from(code.attributes)) {
       expect(attribute.name).toBe('data-lang')
     }
+  })
+
+  describe('raw fragments and line breaks', () => {
+    it.each([
+      { name: 'a break', source: '<br>', selector: 'br' },
+      { name: 'an ordered list', source: '<ol><li>item</li></ol>', selector: 'ol > li' },
+      { name: 'a horizontal rule', source: '<hr>', selector: 'hr' },
+      {
+        name: 'a table',
+        source: '<table><tbody><tr><td>cell</td></tr></tbody></table>',
+        selector: 'table td',
+      },
+    ])('keeps $name', ({ source, selector }) => {
+      expect(domOf(renderMarkdown(source)).querySelector(selector)).not.toBeNull()
+    })
+
+    it('renders a single newline as a line break', () => {
+      expect(domOf(renderMarkdown('first line\nsecond line')).querySelector('br')).not.toBeNull()
+    })
+
+    it('removes a raw data attribute', () => {
+      const html = renderMarkdown('<span data-secret="1">x</span>')
+
+      expect(html).not.toContain('data-secret')
+      expect(domOf(html).querySelector('[data-secret]')).toBeNull()
+    })
+
+    it('reads a padded fence info string as its language', () => {
+      const code = codeOf(renderMarkdown('```  ts  extra\nconst a = 1\n```'))
+
+      expect(code.getAttribute('data-lang')).toBe('ts')
+    })
   })
 })

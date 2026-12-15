@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { STORAGE_KEYS } from '../constants'
+import { safeStorage } from '../utils/persistence'
 
 /**
  * The reading typeface is carried by one attribute on the document root; the
  * stylesheet binds `--it-font-sans` to it. Absent, the brand typeface applies.
  */
 function writeDyslexicFont(enabled: boolean) {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: tests run in jsdom; the guard only protects non-DOM environments.
   if (typeof document === 'undefined') return
   if (enabled) document.documentElement.dataset.font = 'dyslexic'
   else delete document.documentElement.dataset.font
@@ -38,6 +40,7 @@ export const useAccessibilityStore = defineStore(
     persist: {
       key: STORAGE_KEYS.accessibility,
       pick: ['isDyslexicFontEnabled'],
+      storage: safeStorage,
     },
   },
 )
